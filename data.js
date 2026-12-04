@@ -42,7 +42,7 @@
 const SITE = {
   title: "Supergene 기획 허브",
   subtitle: "팀이 함께 보는 기획 · 수치 · 검증 문서 인덱스",
-  updated: "2026-12-04 14:57",
+  updated: "2026-12-04 17:54",
 };
 
 /* --------------------------------------------------------------------------
@@ -407,8 +407,8 @@ const SECTIONS = [
         url: "docs/story-merge-asset-size.html",
         project: "smg",
         status: "완료",
-        version: "main 7f9a6beb · 빌드 v48 · 캡처 v3",
-        updated: "2026-12-04 11:05",
+        version: "main 0cc7f0db · 빌드 v49 · 캡처 v3",
+        updated: "2026-12-04 17:54",
         pinned: false,
         tags: ["코드 실측", "리소스", "용량"],
       },
