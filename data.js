@@ -768,11 +768,11 @@ const SECTIONS = [
       },
       {
         title: "비활성 버튼 변경 전후",
-        desc: "심부름 시작, 상점 품절, 주간 미션 받기, 공방 수레 경주 계속 버튼의 비활성 상태를 변경 전후로 비교합니다.",
+        desc: "심부름 시작, 상점 품절, 주간 미션 받기, 공방 수레 경주 계속 버튼의 변경 전후와 아트 가이드 대조 결과를 확인합니다.",
         url: "docs/smg-disabled-button-comparison.html",
         project: "smg",
         status: "완료",
-        version: "v1.0",
+        version: "v1.1",
         updated: "2026-12-08",
         pinned: false,
         tags: ["UI", "전후 비교", "Cocos"],
