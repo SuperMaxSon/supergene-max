@@ -756,6 +756,17 @@ const SECTIONS = [
     desc: "수정 전/후 결과 대조",
     cards: [
       {
+        title: "비활성 버튼 변경 전후",
+        desc: "심부름 시작, 상점 품절, 주간 미션 받기, 공방 수레 경주 계속 버튼의 비활성 상태를 변경 전후로 비교합니다.",
+        url: "docs/smg-disabled-button-comparison.html",
+        project: "smg",
+        status: "완료",
+        version: "v1.0",
+        updated: "2026-12-08",
+        pinned: false,
+        tags: ["UI", "전후 비교", "Cocos"],
+      },
+      {
         title: "시네마틱 영상 녹화",
         desc: "첫 실행 인트로, day 별 새날 전환 영상, 영상 없는 날의 새날 안내가 실제 플레이 흐름에서 나오는 모습을 녹화한 영상.",
         url: "docs/smg-newday-transition.html",
