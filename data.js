@@ -756,6 +756,17 @@ const SECTIONS = [
     desc: "수정 전/후 결과 대조",
     cards: [
       {
+        title: "상점 팝업 세로 해상도 수정 전후",
+        desc: "720×1680 프리뷰에서 상점 배치를 수정 전후로 비교하고, 21:9 가로 모드의 수정 후 화면도 확인합니다.",
+        url: "docs/smg-shop-tall-comparison.html",
+        project: "smg",
+        status: "완료",
+        version: "v1.0",
+        updated: "2026-12-08",
+        pinned: false,
+        tags: ["QA", "상점", "해상도"],
+      },
+      {
         title: "비활성 버튼 변경 전후",
         desc: "심부름 시작, 상점 품절, 주간 미션 받기, 공방 수레 경주 계속 버튼의 비활성 상태를 변경 전후로 비교합니다.",
         url: "docs/smg-disabled-button-comparison.html",
