@@ -768,7 +768,7 @@ const SECTIONS = [
       },
       {
         title: "비활성 버튼 가이드 대조 전후",
-        desc: "스토리 머지 비활성(회색) 버튼을 아트 가이드, 변경 전, 변경 후로 나란히 비교합니다.",
+        desc: "스토리 머지 팝업 16종의 비활성(회색) 버튼을 변경 전후로, 가이드가 있는 곳은 아트 가이드와 함께 비교합니다.",
         url: "docs/smg-disabled-button-comparison.html",
         project: "smg",
         status: "완료",
