@@ -65,6 +65,9 @@ function locateParams(lines) {
   if (e < 0) throw new Error('PARAMS end not found');
   const literal = '{' + lines.slice(s + 1, e).join('\n') + '\n}';
   const params = vm.runInNewContext('(' + literal + ')', {}, { timeout: 2000 });
+  // 클라 MERGE_FX 에 없는 웹 전용 장면(var WEB_ONLY = ["g1"];)은 대조 · 재작성에서 뺀다.
+  const wm = lines.map(l => /^\s*var WEB_ONLY = (\[.*\]);\s*$/.exec(l)).find(Boolean);
+  if (wm) JSON.parse(wm[1]).forEach(id => { delete params[id]; });
   return { s, e, params };
 }
 

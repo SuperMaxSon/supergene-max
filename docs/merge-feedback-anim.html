@@ -83,8 +83,8 @@
         <div class="doc-meta">
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
-          <span class="tag">연출 18종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.0 · 2026-12-14 17:55</span>
+          <span class="tag">연출 19종 · 값 저장 · 주고받기</span>
+          <span class="tag" id="mfx-ver">v5.1 · 2026-12-15 16:40</span>
         </div>
       </div>
     </header>
@@ -268,6 +268,9 @@
           quintIn: function (t) { return t * t * t * t * t; },
           sineIn: function (t) { return 1 - Math.cos(t * Math.PI / 2); },
           quadOut: function (t) { return 1 - (1 - t) * (1 - t); },
+          cubicOut: function (t) { var u = t - 1; return u * u * u + 1; },
+          quartOut: function (t) { var u = t - 1; return 1 - u * u * u * u; },
+          sineOut: function (t) { return Math.sin(t * Math.PI / 2); },
           quadInOut: function (t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; },
           sineInOut: function (t) { return -(Math.cos(Math.PI * t) - 1) / 2; },
           circIn: function (t) { return 1 - Math.sqrt(1 - t * t); },
@@ -1321,7 +1324,9 @@
            행에 표시가 붙고, 카드 머리의 [설정 복사] 가 붙여넣기 가능한
            TypeScript 상수로 뽑아 준다. cfg 는 그때 쓰는 상수 이름.
            ====================================================================== */
-        var EASE_LIST = ["linear","quadIn","cubicIn","quartIn","quintIn","sineIn","quadOut","quadInOut","sineInOut","circIn","circOut","backIn","backOut"];
+        var EASE_LIST = ["linear","quadIn","cubicIn","quartIn","quintIn","sineIn","quadOut","cubicOut","quartOut","sineOut","quadInOut","sineInOut","circIn","circOut","backIn","backOut"];
+        /* 클라 MERGE_FX 에 없는 웹 전용 장면 - scripts/mfx-sync.js 가 이 id 의 PARAMS 를 대조 · 재작성에서 뺀다 */
+        var WEB_ONLY = ["g1"];
 
         var PARAMS = {
           curtain: [
@@ -1411,6 +1416,13 @@
             { k:"scaleMax",   label:"스케일 큰 쪽",  v:1,    min:0.8,  max:1.5,step:0.01,unit:"×",                                     cfg:"MERGE_BUBBLE_SCALE_MAX",         note:"제자리 크기 대비 · 가로세로 같은 비율 · 큰 쪽 작은 쪽 둘 다 1 이면 안 변함" },
             { k:"scaleMin",   label:"스케일 작은 쪽",v:1,    min:0.8,  max:1.5,step:0.01,unit:"×",                                     cfg:"MERGE_BUBBLE_SCALE_MIN",         note:"제자리 크기 대비" },
             { k:"scaleSec",   label:"스케일 편도",   v:1.1,  min:0.2,  max:3,  step:0.01,unit:"s", easeK:"scaleEase",  ease:"sineInOut",cfg:"MERGE_BUBBLE_SCALE_SEC",         note:"둥둥 편도와 따로 정한다" },
+          ],
+          g1: [
+            { k:"laps",       label:"바퀴 수",       v:1,    min:1,   max:5,  step:1,    unit:"바퀴",                                         cfg:"GARDEN_SPIN_LAPS",         note:"착지 칸까지 더 가는 칸은 따로 - 이동 칸 = 12 x 바퀴 + 착지 위치" },
+            { k:"totalSec",   label:"도는 시간",     v:2,    min:0.5, max:6,  step:0.1,  unit:"s", easeK:"spinEase", ease:"quadOut", cfg:"GARDEN_SPIN_SEC",          note:"첫 칸 점등부터 착지 칸 점등까지(착지가 어디든 같은 시간)" },
+            { k:"holdSec",    label:"착지 뒤 정지",  v:0.35, min:0,   max:2,  step:0.05, unit:"s",                                          cfg:"GARDEN_LANDED_HOLD_SEC",   note:"멈춘 칸을 보여 주는 시간(보상 공개 팝업 전)" },
+            { k:"pulseScale", label:"칸 펄스 크기",  v:1.1,  min:1,   max:1.5,step:0.01, unit:"x",                                          cfg:"GARDEN_STEP_PULSE_SCALE",  note:"불이 들어올 때 그 칸이 커지는 정도" },
+            { k:"pulseSec",   label:"칸 펄스 시간",  v:0.06, min:0.01,max:0.3,step:0.01, unit:"s",                                          cfg:"GARDEN_STEP_PULSE_SEC",    note:"커지는 시간 = 돌아오는 시간(각각)" },
           ],
           b1: [
             { k:"textStyle",  label:"문구 스타일",   sv:"punch", opts:"FLOAT_STYLES",                                                cfg:"MERGE_FLOAT_TEXT_STYLE",         note:"아래 표가 이 스타일 값으로 바뀐다" },
@@ -1621,7 +1633,7 @@
         })();
 
         /* ======================================================================
-           데모 18종 — 모든 수치는 위 V[id] 에서 읽는다.
+           데모 19종 — 모든 수치는 위 V[id] 에서 읽는다.
            표의 입력을 바꾸면 다음 재생부터 그 값으로 논다.
            ====================================================================== */
         var DEMOS = {};
@@ -2337,6 +2349,74 @@
           }
           return { st: st, reset: reset, play: play, stop: function () { era++; chips.forEach(function (c) { c.bobbing = false; }); },
             hint: "「시연 재생」 - 버블 씌운 칩 셋이 시작 위상을 달리해 둥둥 뜨다가, 가운데 버블이 터지면 그 칩만 제자리에 멈춥니다" };
+        };
+
+        /* G1 · Garden Party 슬롯 돌기 --------------------------------------- */
+        // 클라 PopupGardenParty.playSpin 의 불빛 돌기 - 12칸 링을 RING_ORDER 순서로 한 칸씩 켠다(한 번에 한 칸). 칸 그림은 더미(도형).
+        // 클라 현재값은 칸 간격 0.05s -> 0.22s 를 t^2 로 늘리는 방식이라 착지 위치에 따라 1.4~2.6초가 걸린다. 이 카드는 "총 시간 고정 + 이징" 으로 바꿔 본 제안이다.
+        DEMOS.g1 = function (host) {
+          var st = makeStage(host, { cols: 4, rows: 4 }), P = V.g1, era = 0, lap = 0, tiles = [];
+          var RING = [0, 1, 2, 3, 5, 7, 11, 10, 9, 8, 6, 4];         // 클라 RING_ORDER - 가장자리 한 바퀴(칸 번호는 읽는 순서 0~11)
+          var GRID = [0, 1, 2, 3, 4, 7, 8, 11, 12, 13, 14, 15];      // 칸 번호 -> 4x4 격자 칸(가운데 2x2 는 비운다)
+          var LANDS = [4, 11, 0, 7];                                  // 무대 전용 - 착지 링 위치를 돌려 가며 보여 준다
+          var HOLD_SEC = 0.4;                                         // 무대 전용 - 시작 전 잠깐 보여 준다
+          var readout = elm("div");
+          readout.style.cssText = "font:12px/1.5 sans-serif;color:#7a8696;text-align:center;min-height:36px";
+          st.wrap.appendChild(readout);
+          function tileHTML2(n) {
+            return '<div style="width:86px;height:86px;border-radius:14px;border:3px solid #3d4b63;background:#5b6b86;color:#dfe6f2;' +
+              'display:flex;align-items:center;justify-content:center;font:700 24px sans-serif;box-sizing:border-box">' + (n + 1) + "</div>";
+          }
+          function setLit(spr, on) {
+            var d = spr.el.firstChild;
+            d.style.background = on ? "#ffec8c" : "#5b6b86";
+            d.style.borderColor = on ? "#ff9f1c" : "#3d4b63";
+            d.style.color = on ? "#4a3000" : "#dfe6f2";
+          }
+          function build() {
+            tiles = [];
+            for (var n = 0; n < 12; n++) {
+              var t = st.spr(tileHTML2(n)), p = st.cellPos(GRID[n]);
+              t.set({ x: p.x, y: p.y });
+              tiles.push(t);
+            }
+            var c = st.spr('<div style="width:180px;height:180px;border-radius:26px;background:#2e7d4f;border:3px solid #1d5236;color:#eaffe9;' +
+              'display:flex;align-items:center;justify-content:center;font:700 30px sans-serif;box-sizing:border-box">PLAY</div>');
+            c.set({ x: 0, y: 0 });
+          }
+          function reset() { era++; st.clear(); build(); readout.textContent = ""; }
+          function pulse(spr) {                                       // 클라 lightStep - 0.06s 커졌다 0.06s 돌아온다
+            fxBegin(spr);
+            return fxTo(spr, P.pulseSec, { sx: P.pulseScale, sy: P.pulseScale }, "linear").then(function (ok) {
+              return ok && fxTo(spr, P.pulseSec, { sx: 1, sy: 1 }, "linear");
+            });
+          }
+          function play() {
+            reset();
+            var mine = era, landPos = LANDS[lap++ % LANDS.length], laps = Math.round(P.laps);
+            var steps = 12 * laps + landPos + 1, T = P.totalSec, cur = 0, stamps = [];
+            return wait(HOLD_SEC).then(function () {
+              if (mine !== era) return null;
+              return tw(T, P.spinEase, function (e, r) {
+                if (mine !== era) return;
+                var k = Math.max(1, Math.min(steps, Math.floor((steps - 1) * e + 1e-9) + 1));
+                if (k === cur) return;
+                if (cur > 0) { var prev = tiles[RING[(cur - 1) % 12]]; fxBegin(prev); setLit(prev, false); }
+                cur = k;
+                var tile = tiles[RING[(k - 1) % 12]];
+                setLit(tile, true);
+                stamps.push(r * T);
+                pulse(tile);
+              });
+            }).then(function () {
+              if (mine !== era) return null;
+              var n = stamps.length, first = n > 1 ? stamps[1] - stamps[0] : 0, last = n > 1 ? stamps[n - 1] - stamps[n - 2] : 0;
+              readout.innerHTML = "착지 " + (RING[landPos] + 1) + "번 칸 · " + steps + "칸 이동 · " + T.toFixed(1) + "초<br>칸 간격 첫 " +
+                Math.round(first * 1000) + "ms -> 마지막 " + Math.round(last * 1000) + "ms";
+              return wait(P.holdSec);
+            }).then(function () { return mine === era ? wait(0.6) : null; });
+          }
+          return { st: st, reset: reset, play: play, hint: "「시연 재생」 - 불빛이 12칸 링을 돌다 착지 칸에 멈춥니다(칸 그림은 더미 도형, 착지 칸은 재생마다 바뀝니다)" };
         };
 
         /* B1 · 보드가 꽉 참 -------------------------------------------------- */
@@ -3459,6 +3539,30 @@
 "    cc.tween(node).repeatForever(cc.tween().to(a9.bobSec, { y: baseY + a9.bobPx }, { easing: a9.bobEase }).to(a9.bobSec, { y: baseY - a9.bobDownPx }, { easing: a9.bobEase })).start();\n" +
 "    cc.tween(node).repeatForever(cc.tween().to(a9.scaleSec, { scale: baseScale * a9.scaleMax }, { easing: a9.scaleEase }).to(a9.scaleSec, { scale: baseScale * a9.scaleMin }, { easing: a9.scaleEase })).start();\n" +
 "}).start();" },
+
+          { group: "action", id: "g1", no: "G1", title: "Garden Party 슬롯 돌기", state: "part", label: "임시값 · 기획 규격 대기", isNew: true, added: "2026-12-15",
+            memo: "결제(또는 무료 1판) 뒤 12칸 링의 불빛이 한 칸씩 돌다가 서버가 정한 칸에 멈춘다. 불은 한 번에 한 칸만 켜지고(이전 칸은 꺼진다) 켜진 칸은 pulseSec 동안 pulseScale 까지 커졌다 돌아온다. 이동 칸 수 = 12 x 바퀴 수 + 착지 위치 + 1, 도는 시간은 첫 칸 점등에서 착지 칸 점등까지이고 칸 간격은 이징이 정한다(출발이 빠르고 끝이 느린 이징이면 슬롯처럼 감속). 멈춘 칸을 holdSec 보여 준 뒤 보상 공개 팝업으로 넘어간다. 클라 현재 구현은 칸 간격 0.05s 에서 0.22s 로 t^2 로 늘리는 방식이라 착지 위치에 따라 1.4~2.6초가 걸린다(바퀴 수 1 고정). 이 카드는 총 시간을 고정하고 이징으로 감속을 정하는 형태로 바꿔 본 제안이고, 기본값은 시간과 바퀴 수를 클라 평균(약 2초 · 1바퀴)에 맞추고, 이징(quadOut)은 감속이 읽히는 출발점으로 골랐다(클라보다 마지막 칸 간격이 길다 - 무대 아래 표시가 첫 칸과 마지막 칸 간격을 보여 준다).",
+            dropped: "기획 규격 없음 - 개발 기획서에 시간 · 바퀴 수 · 감속 규격이 없다(예시 영상 필요로 보류). 칸 그림은 더미 도형이고 불빛 색 · 칸 배치는 클라 PopupGardenParty 값을 쓴다. 이 값은 클라 MERGE_FX 에 연결돼 있지 않아 mfx-sync 대상이 아니다(WEB_ONLY).",
+            why: "슬롯 연출은 <b>얼마나 오래, 몇 바퀴, 어떻게 멈추는가</b>가 기다림의 긴장을 정합니다. 지금은 칸 간격만 정해 두고 총 시간이 착지 위치에 끌려다녀 1.4초에서 2.6초까지 흔들립니다. 총 시간을 고정하고 이징으로 감속을 주면 어느 칸에 서든 같은 호흡으로 멈춥니다.",
+            code:
+"// PopupGardenParty.playSpin (제안 형태) - 칸 간격 대신 총 시간 + 이징으로 불빛 위치를 민다\n" +
+"// 값은 지금 PopupGardenParty.ts 상단 상수이고 MERGE_FX 에는 없다(웹 전용 제안값).\n" +
+"const steps = RING_ORDER.length * GARDEN_SPIN_LAPS + ringPos + 1;\n" +
+"const pos = { v: 0 };\n" +
+"let lit = 0;\n" +
+"cc.tween(pos)\n" +
+"    .to(GARDEN_SPIN_SEC, { v: steps - 1 }, {\n" +
+"        easing: GARDEN_SPIN_EASING,\n" +
+"        onUpdate: () => {\n" +
+"            const k = Math.min(steps, Math.floor(pos.v + 1e-6) + 1);\n" +
+"            if (k === lit) return;\n" +
+"            lit = k;\n" +
+"            this.lightStep(RING_ORDER[(k - 1) % RING_ORDER.length]);    // 이전 칸 끄기 + 이 칸 켜기 + 펄스\n" +
+"        },\n" +
+"    })\n" +
+"    .delay(GARDEN_LANDED_HOLD_SEC)\n" +
+"    .call(() => this.endRun())\n" +
+"    .start();" },
 
           { group: "text", id: "b1", no: "B1", title: "보드가 꽉 참", state: "ok", label: "클라 구현",
             memo: "만석 안내(눌림 + 문구)는 고른 생산자를 다시 탭했을 때만 뜬다 — 첫 탭은 고르기(무장 · 시안 브래킷)까지다(BoardTapFlow.ts:124-129 · 169-171 · 403-406). 무장 뒤로는 탭마다 뜬다.",
