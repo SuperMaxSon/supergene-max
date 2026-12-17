@@ -90,7 +90,7 @@
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
           <span class="tag">연출 22종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.2 · 2026-12-17 21:33</span>
+          <span class="tag" id="mfx-ver">v5.3 · 2026-12-17 22:17</span>
         </div>
       </div>
     </header>
@@ -1350,10 +1350,6 @@
             { k:"pressSec", label:"누르기", v:0.12, min:0.03, max:1, step:0.01, unit:"s", cfg:"TUTTAP_PRESS_SEC", note:"손이 눌림 크기까지 작아지는 시간" },
             { k:"pressScale", label:"눌림 크기", v:0.88, min:0.5, max:1.25, step:0.01, unit:"×", cfg:"TUTTAP_PRESS_SCALE", note:"기존 스프라이트 크기 기준" },
             { k:"releaseSec", label:"떼기", v:0.42, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTTAP_RELEASE_SEC", note:"원래 크기로 돌아오며 손가락을 걷는 시간" },
-            { k:"ringSec", label:"파동 시간", v:0.42, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTTAP_RING_SEC", note:"접점에서 퍼지며 사라지는 시간" },
-            { k:"ringRadius", label:"파동 시작 반경", v:21, min:4, max:80, step:1, unit:"px", cfg:"TUTTAP_RING_RADIUS", note:"손끝 접점 중심" },
-            { k:"ringWidth", label:"파동 선 두께", v:3, min:1, max:12, step:1, unit:"px", cfg:"TUTTAP_RING_WIDTH" },
-            { k:"ringExpand", label:"파동 확장 배율", v:1.8, min:1, max:4, step:0.05, unit:"×", cfg:"TUTTAP_RING_EXPAND", note:"시작 반경 대비 끝 반경" },
             { k:"repeatSec", label:"반복 사이 쉼", v:0.6, min:0, max:3, step:0.05, unit:"s", cfg:"TUTTAP_REPEAT_SEC", note:"손과 파동이 걷힌 뒤" },
             { k:"choreDelaySec", label:"심부름 / Start 지연", v:0.5, min:0, max:3, step:0.05, unit:"s", cfg:"TUTTAP_CHORE_DELAY_SEC", note:"두 심부름 단계에서 공용" },
             { k:"shopFreeDelaySec", label:"상점 무료 지연", v:0.8, min:0, max:4, step:0.05, unit:"s", cfg:"TUTTAP_SHOP_FREE_DELAY_SEC", note:"무료 칸 안내가 켜진 뒤" },
@@ -1376,9 +1372,6 @@
             { k:"approachSec", label:"접근 시간", v:0.36, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTHOLD_APPROACH_SEC", note:"손끝이 대상에 닿는 시간" },
             { k:"pressScale", label:"누른 손 크기", v:0.88, min:0.5, max:1.25, step:0.01, unit:"×", cfg:"TUTHOLD_PRESS_SCALE", note:"누르기 시범 동안 유지" },
             { k:"holdSec", label:"누르고 있기", v:2, min:0.2, max:4, step:0.05, unit:"s", cfg:"TUTHOLD_HOLD_SEC", note:"시범 누름 길이 · 기본값은 실제 꾸미기 2초와 같음" },
-            { k:"ringDelaySec", label:"링 표시 지연", v:0.3, min:0, max:3, step:0.05, unit:"s", cfg:"TUTHOLD_RING_DELAY_SEC", note:"손이 닿은 뒤 계산 · 누름 길이 이내로 제한" },
-            { k:"ringRadius", label:"링 반경", v:65, min:10, max:140, step:1, unit:"px", cfg:"TUTHOLD_RING_RADIUS", note:"대상 중심을 기준으로 그림" },
-            { k:"ringWidth", label:"링 선 두께", v:4, min:1, max:14, step:1, unit:"px", cfg:"TUTHOLD_RING_WIDTH" },
             { k:"exitSec", label:"완료 후 걷힘", v:0.35, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTHOLD_EXIT_SEC", note:"손과 링이 같이 사라짐" },
             { k:"repeatSec", label:"반복 사이 쉼", v:0.55, min:0, max:3, step:0.05, unit:"s", cfg:"TUTHOLD_REPEAT_SEC", note:"시범을 다시 시작하기 전 대기" },
           ],
@@ -1708,6 +1701,9 @@
         var DECORATE_PRESS_SEC = 2;
         var DECORATE_GAUGE_DELAY_SEC = 0.3;
 
+        var TAP_PULSE = { durationSec: 0.42, radius: 21, width: 3, expand: 1.8 };
+        var HOLD_RING = { delaySec: 0.3, radius: 65, width: 4 };
+
         function tutorialDemo(host, id, onTuned) {
           var drag = id === "tutdrag", hold = id === "tuthold";
           var st = makeStage(host, { cols: 3, rows: 3 });
@@ -1849,10 +1845,10 @@
             var enter = tutorialRatio(t, f.approachSec);
             var recover = tutorialRatio(t - contact, f.releaseSec);
             var press = t < contact ? tutorialRatio(t - f.approachSec, f.pressSec) : 1 - recover;
-            var ring = tutorialRatio(t - contact, f.ringSec);
+            var ring = tutorialRatio(t - contact, TAP_PULSE.durationSec);
             pose(a.x + px(f.approachX) * (1 - enter), a.y + px(f.approachY) * (1 - enter),
               1 + (f.pressScale - 1) * press, enter * (1 - recover));
-            draw(a, f.ringRadius * (1 + (f.ringExpand - 1) * ring), f.ringWidth, 1, t >= contact ? 1 - ring : 0);
+            draw(a, TAP_PULSE.radius * (1 + (TAP_PULSE.expand - 1) * ring), TAP_PULSE.width, 1, t >= contact ? 1 - ring : 0);
             startItem.set({ sx: 1 - 0.06 * press, sy: 1 - 0.06 * press });
             if (t >= contact) showOutcome();
           }
@@ -1872,11 +1868,11 @@
           function holdFrame(t, f) {
             var release = f.approachSec + f.holdSec;
             var enter = tutorialRatio(t, f.approachSec), leave = tutorialRatio(t - release, f.exitSec);
-            var ringDelay = Math.min(f.ringDelaySec, f.holdSec), ringStart = f.approachSec + ringDelay;
+            var ringDelay = Math.min(HOLD_RING.delaySec, f.holdSec), ringStart = f.approachSec + ringDelay;
             var fill = tutorialRatio(t - ringStart, f.holdSec - ringDelay);
             pose(a.x + px(18) * (1 - enter), a.y - px(22) * (1 - enter),
               t < f.approachSec ? 1 : f.pressScale + (1 - f.pressScale) * leave, enter * (1 - leave));
-            draw(a, f.ringRadius, f.ringWidth, fill, t >= ringStart ? 1 - leave : 0, true);
+            draw(a, HOLD_RING.radius, HOLD_RING.width, fill, t >= ringStart ? 1 - leave : 0, true);
             if (t >= release) showOutcome();
           }
 
@@ -1886,7 +1882,7 @@
             var f = V[id];
             var lead = !repeated && delay && delay.value ? f[delay.value] : 0;
             var end = drag ? f.readySec + f.pickSec + f.moveSec + f.dropSec + f.exitSec :
-              hold ? f.approachSec + f.holdSec + f.exitSec : f.approachSec + f.pressSec + Math.max(f.releaseSec, f.ringSec);
+              hold ? f.approachSec + f.holdSec + f.exitSec : f.approachSec + f.pressSec + Math.max(f.releaseSec, TAP_PULSE.durationSec);
             var duration = lead + end + f.repeatSec;
             var sample = drag ? dragFrame : hold ? holdFrame : tapFrame;
             return new Promise(function (done) {
@@ -1918,12 +1914,12 @@
             take = point;
             if (!hold) return;
 
-            var mine = ++holdToken, f = V.tuthold, started = performance.now();
+            var mine = ++holdToken, started = performance.now();
             function fill(now) {
               if (holdToken !== mine) return;
               var elapsed = (now - started) / 1000;
               var ratio = tutorialRatio(elapsed - DECORATE_GAUGE_DELAY_SEC, DECORATE_PRESS_SEC - DECORATE_GAUGE_DELAY_SEC);
-              draw(a, f.ringRadius, f.ringWidth, ratio, elapsed >= DECORATE_GAUGE_DELAY_SEC ? 1 : 0, true);
+              draw(a, HOLD_RING.radius, HOLD_RING.width, ratio, elapsed >= DECORATE_GAUGE_DELAY_SEC ? 1 : 0, true);
               if (elapsed >= DECORATE_PRESS_SEC) {
                 showOutcome();
                 livePointer = null;
