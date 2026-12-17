@@ -20,6 +20,11 @@
       .mfx-tile { width: 96px; height: 96px; }                               /* BoardItemNode 96 · 아이콘 95 는 symbol 안에서 맞춘다 */
       .mfx-tile svg { transform: none; }
       .mfx-ring { box-sizing: border-box; }
+      #tutorial { --mfx-tutorial-top: calc(var(--nav-h) + var(--mfx-bar-height, 90px) + 16px); }
+      #tutorial, #tutorial .mfx-item { scroll-margin-top: var(--mfx-tutorial-top); }
+      @media (min-width: 900px) {
+        #tutorial .mfx-stick { top: var(--mfx-tutorial-top); }
+      }
       /* C2 놓을 칸 표시 — 클라 Effect/prefab/merge_effect_loop. 보드 레이어 맨 앞(칩 아래)에 끼운다(BoardInputNode.ts:93-97 HoverFxLayer). */
       .mfx-hover-ring, .mfx-hover-ray { pointer-events: none; }
       .mfx-hover-ring img { display: block; width: 123px; height: 123px; }                  /* ring_glow 123×123 · 일반 알파(770/771) */
@@ -55,6 +60,7 @@
     <nav class="nav">
       <div class="wrap wrap--wide nav-inner">
         <a class="nav-back" href="../index.html">← 허브</a>
+        <a class="nav-back" href="#tutorial" data-nav="tutorial" data-label="튜토리얼">튜토리얼</a>
         <a class="nav-back" href="#recent" data-nav="recent" data-label="최근">최근</a>
         <a class="nav-back" href="#transition" data-nav="transition" data-label="전환">전환</a>
         <a class="nav-back" href="#action" data-nav="action" data-label="액션">액션</a>
@@ -83,8 +89,8 @@
         <div class="doc-meta">
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
-          <span class="tag">연출 19종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.1 · 2026-12-15 16:44</span>
+          <span class="tag">연출 22종 · 값 저장 · 주고받기</span>
+          <span class="tag" id="mfx-ver">v5.2 · 2026-12-17 21:33</span>
         </div>
       </div>
     </header>
@@ -186,6 +192,14 @@
           </div>
         </div>
       </dialog>
+
+      <section class="doc-section" id="tutorial">
+        <h2 class="doc-h2">
+          <span data-title="tutorial" data-label="튜토리얼 손가락">튜토리얼 손가락</span>
+          <span class="doc-h2-sub">실제 게임 리소스로 탭 · 병합 드래그 · 꾸미기 롱프레스를 비교하고 값을 조절합니다.</span>
+        </h2>
+        <div id="mfx-tutorial-list"></div>
+      </section>
 
       <section class="doc-section" id="recent">
         <h2 class="doc-h2">
@@ -1329,6 +1343,45 @@
         var WEB_ONLY = ["g1"];
 
         var PARAMS = {
+          tuttap: [
+            { k:"approachSec", label:"접근 시간", v:0.36, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTTAP_APPROACH_SEC", note:"단계 지연 뒤 손가락이 대상까지 접근" },
+            { k:"approachX", label:"접근 X", v:24, min:-120, max:120, step:1, unit:"px", cfg:"TUTTAP_APPROACH_X", note:"양수는 대상 오른쪽에서 출발" },
+            { k:"approachY", label:"접근 Y", v:-30, min:-120, max:120, step:1, unit:"px", cfg:"TUTTAP_APPROACH_Y", note:"양수는 대상 위에서 출발" },
+            { k:"pressSec", label:"누르기", v:0.12, min:0.03, max:1, step:0.01, unit:"s", cfg:"TUTTAP_PRESS_SEC", note:"손이 눌림 크기까지 작아지는 시간" },
+            { k:"pressScale", label:"눌림 크기", v:0.88, min:0.5, max:1.25, step:0.01, unit:"×", cfg:"TUTTAP_PRESS_SCALE", note:"기존 스프라이트 크기 기준" },
+            { k:"releaseSec", label:"떼기", v:0.42, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTTAP_RELEASE_SEC", note:"원래 크기로 돌아오며 손가락을 걷는 시간" },
+            { k:"ringSec", label:"파동 시간", v:0.42, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTTAP_RING_SEC", note:"접점에서 퍼지며 사라지는 시간" },
+            { k:"ringRadius", label:"파동 시작 반경", v:21, min:4, max:80, step:1, unit:"px", cfg:"TUTTAP_RING_RADIUS", note:"손끝 접점 중심" },
+            { k:"ringWidth", label:"파동 선 두께", v:3, min:1, max:12, step:1, unit:"px", cfg:"TUTTAP_RING_WIDTH" },
+            { k:"ringExpand", label:"파동 확장 배율", v:1.8, min:1, max:4, step:0.05, unit:"×", cfg:"TUTTAP_RING_EXPAND", note:"시작 반경 대비 끝 반경" },
+            { k:"repeatSec", label:"반복 사이 쉼", v:0.6, min:0, max:3, step:0.05, unit:"s", cfg:"TUTTAP_REPEAT_SEC", note:"손과 파동이 걷힌 뒤" },
+            { k:"choreDelaySec", label:"심부름 / Start 지연", v:0.5, min:0, max:3, step:0.05, unit:"s", cfg:"TUTTAP_CHORE_DELAY_SEC", note:"두 심부름 단계에서 공용" },
+            { k:"shopFreeDelaySec", label:"상점 무료 지연", v:0.8, min:0, max:4, step:0.05, unit:"s", cfg:"TUTTAP_SHOP_FREE_DELAY_SEC", note:"무료 칸 안내가 켜진 뒤" },
+            { k:"freeDelaySec", label:"에너지 / 버블 지연", v:2, min:0, max:5, step:0.05, unit:"s", cfg:"TUTTAP_FREE_DELAY_SEC", note:"구멍을 먼저 열고 탭 손을 표시" },
+          ],
+          tutdrag: [
+            { k:"readySec", label:"출발 대기", v:0.42, min:0.05, max:2, step:0.01, unit:"s", cfg:"TUTDRAG_READY_SEC", note:"A에서 손가락이 나타나는 시간" },
+            { k:"pickSec", label:"집기", v:0.16, min:0.03, max:1, step:0.01, unit:"s", cfg:"TUTDRAG_PICK_SEC", note:"이동 전에 A를 누르는 시간" },
+            { k:"pickScale", label:"집은 손 크기", v:0.92, min:0.5, max:1.25, step:0.01, unit:"×", cfg:"TUTDRAG_PICK_SCALE", note:"집어서 움직이는 동안 유지" },
+            { k:"moveSec", label:"A→B 이동", v:0.62, min:0.05, max:3, step:0.01, unit:"s", cfg:"TUTDRAG_MOVE_SEC", easeK:"moveEase", ease:"sineInOut", note:"경로와 별개로 이동 시간과 이징을 조절" },
+            { k:"dropSec", label:"B에서 놓기", v:0.16, min:0.03, max:1, step:0.01, unit:"s", cfg:"TUTDRAG_DROP_SEC", note:"도착해서 손을 떼는 시간" },
+            { k:"exitSec", label:"손 사라짐", v:0.28, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTDRAG_EXIT_SEC", note:"놓은 뒤 B에서 페이드아웃" },
+            { k:"repeatSec", label:"반복 사이 쉼", v:0.5, min:0, max:3, step:0.05, unit:"s", cfg:"TUTDRAG_REPEAT_SEC", note:"손이 사라진 뒤 A에서 다시 시작" },
+            { k:"c1Along", label:"제어점 1 진행 비율", v:0.33, min:0, max:1, step:0.01, unit:"비율", cfg:"TUTDRAG_C1_ALONG", note:"0 = A · 1 = B" },
+            { k:"c1Offset", label:"제어점 1 수직 비율", v:0.24, min:-1, max:1, step:0.01, unit:"비율", cfg:"TUTDRAG_C1_OFFSET", note:"A→B 기준 왼쪽 + · 오른쪽 −" },
+            { k:"c2Along", label:"제어점 2 진행 비율", v:0.67, min:0, max:1, step:0.01, unit:"비율", cfg:"TUTDRAG_C2_ALONG", note:"0 = A · 1 = B" },
+            { k:"c2Offset", label:"제어점 2 수직 비율", v:0.24, min:-1, max:1, step:0.01, unit:"비율", cfg:"TUTDRAG_C2_OFFSET", note:"수직 비율 두 개를 0으로 두면 직선" },
+          ],
+          tuthold: [
+            { k:"approachSec", label:"접근 시간", v:0.36, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTHOLD_APPROACH_SEC", note:"손끝이 대상에 닿는 시간" },
+            { k:"pressScale", label:"누른 손 크기", v:0.88, min:0.5, max:1.25, step:0.01, unit:"×", cfg:"TUTHOLD_PRESS_SCALE", note:"누르기 시범 동안 유지" },
+            { k:"holdSec", label:"누르고 있기", v:2, min:0.2, max:4, step:0.05, unit:"s", cfg:"TUTHOLD_HOLD_SEC", note:"시범 누름 길이 · 기본값은 실제 꾸미기 2초와 같음" },
+            { k:"ringDelaySec", label:"링 표시 지연", v:0.3, min:0, max:3, step:0.05, unit:"s", cfg:"TUTHOLD_RING_DELAY_SEC", note:"손이 닿은 뒤 계산 · 누름 길이 이내로 제한" },
+            { k:"ringRadius", label:"링 반경", v:65, min:10, max:140, step:1, unit:"px", cfg:"TUTHOLD_RING_RADIUS", note:"대상 중심을 기준으로 그림" },
+            { k:"ringWidth", label:"링 선 두께", v:4, min:1, max:14, step:1, unit:"px", cfg:"TUTHOLD_RING_WIDTH" },
+            { k:"exitSec", label:"완료 후 걷힘", v:0.35, min:0.05, max:1.5, step:0.01, unit:"s", cfg:"TUTHOLD_EXIT_SEC", note:"손과 링이 같이 사라짐" },
+            { k:"repeatSec", label:"반복 사이 쉼", v:0.55, min:0, max:3, step:0.05, unit:"s", cfg:"TUTHOLD_REPEAT_SEC", note:"시범을 다시 시작하기 전 대기" },
+          ],
           curtain: [
             { k:"showSec",   label:"내려옴",        v:0.8,  min:0.1,  max:1.5, step:0.01, unit:"s", easeK:"showEase",   ease:"cubicIn", cfg:"CURTAIN_SHOW_SEC",             note:"화면 윗변 밖에서 안착 높이까지" },
             { k:"hideSec",   label:"걷힘",          v:0.83,  min:0.1,  max:1.5, step:0.01, unit:"s", easeK:"hideEase",   ease:"cubicIn", cfg:"CURTAIN_HIDE_SEC",             note:"안착 높이에서 화면 윗변 밖까지" },
@@ -1401,20 +1454,20 @@
             { k:"punchOutSec",label:"HUD 펀치 복귀", v:0.12, min:0.02, max:1, step:0.01, unit:"s", easeK:"punchEase",  ease:"backOut", cfg:"MERGE_HUD_PUNCH_SEC" },
           ],
           a7: [
-            { k:"pressSec",   label:"눌림",          v:0.07, min:0.01, max:1, step:0.01, unit:"s", easeK:"pressEase",  ease:"quadOut", cfg:"MERGE_SELL_PRESS_SEC",           note:"소멸 앞 구간" },
-            { k:"pressSX",    label:"눌림 가로",     v:1.14, min:0.6,  max:2,  step:0.01,unit:"×",                                     cfg:"MERGE_SELL_PRESS_X" },
-            { k:"pressSY",    label:"눌림 세로",     v:0.88, min:0.4,  max:1.6,step:0.01,unit:"×",                                     cfg:"MERGE_SELL_PRESS_Y" },
-            { k:"vanishSec",  label:"소멸",          v:0.18, min:0.02, max:1.5,step:0.01, unit:"s", easeK:"vanishEase", ease:"backIn",  cfg:"MERGE_SELL_VANISH_SEC",          note:"눌린 크기에서 0 으로" },
+            { k:"pressSec",   label:"눌림",          v:0.15, min:0.01, max:1, step:0.01, unit:"s", easeK:"pressEase",  ease:"quadOut", cfg:"MERGE_SELL_PRESS_SEC",           note:"소멸 앞 구간" },
+            { k:"pressSX",    label:"눌림 가로",     v:1.2, min:0.6,  max:2,  step:0.01,unit:"×",                                     cfg:"MERGE_SELL_PRESS_X" },
+            { k:"pressSY",    label:"눌림 세로",     v:1.2, min:0.4,  max:1.6,step:0.01,unit:"×",                                     cfg:"MERGE_SELL_PRESS_Y" },
+            { k:"vanishSec",  label:"소멸",          v:0.15, min:0.02, max:1.5,step:0.01, unit:"s", easeK:"vanishEase", ease:"cubicIn",  cfg:"MERGE_SELL_VANISH_SEC",          note:"눌린 크기에서 0 으로" },
           ],
           a8: [
-            { k:"appearSec",  label:"등장",          v:0.18, min:0.02, max:1.5,step:0.01, unit:"s", easeK:"appearEase", ease:"backOut", cfg:"MERGE_APPEAR_SEC",               note:"0 에서 제자리 크기로" },
+            { k:"appearSec",  label:"등장",          v:0.25, min:0.02, max:1.5,step:0.01, unit:"s", easeK:"appearEase", ease:"backOut", cfg:"MERGE_APPEAR_SEC",               note:"0 에서 제자리 크기로" },
           ],
           a9: [
-            { k:"bobPx",      label:"둥둥 위",       v:4,    min:0,    max:20, step:1,   unit:"px",                                    cfg:"MERGE_BUBBLE_BOB_PX",            note:"제자리에서 위로 오르는 양" },
-            { k:"bobDownPx",  label:"둥둥 아래",     v:0,    min:0,    max:20, step:1,   unit:"px",                                    cfg:"MERGE_BUBBLE_BOB_DOWN_PX",       note:"제자리에서 아래로 내려가는 양 · 0 이면 위로만" },
+            { k:"bobPx",      label:"둥둥 위",       v:2,    min:0,    max:20, step:1,   unit:"px",                                    cfg:"MERGE_BUBBLE_BOB_PX",            note:"제자리에서 위로 오르는 양" },
+            { k:"bobDownPx",  label:"둥둥 아래",     v:2,    min:0,    max:20, step:1,   unit:"px",                                    cfg:"MERGE_BUBBLE_BOB_DOWN_PX",       note:"제자리에서 아래로 내려가는 양 · 0 이면 위로만" },
             { k:"bobSec",     label:"둥둥 편도",     v:1.1,  min:0.2,  max:3,  step:0.01,unit:"s", easeK:"bobEase",    ease:"sineInOut",cfg:"MERGE_BUBBLE_BOB_SEC",           note:"오를 때와 내릴 때 같은 값 · 버블마다 시작 위상이 다르다" },
-            { k:"scaleMax",   label:"스케일 큰 쪽",  v:1,    min:0.8,  max:1.5,step:0.01,unit:"×",                                     cfg:"MERGE_BUBBLE_SCALE_MAX",         note:"제자리 크기 대비 · 가로세로 같은 비율 · 큰 쪽 작은 쪽 둘 다 1 이면 안 변함" },
-            { k:"scaleMin",   label:"스케일 작은 쪽",v:1,    min:0.8,  max:1.5,step:0.01,unit:"×",                                     cfg:"MERGE_BUBBLE_SCALE_MIN",         note:"제자리 크기 대비" },
+            { k:"scaleMax",   label:"스케일 큰 쪽",  v:1.02,    min:0.8,  max:1.5,step:0.01,unit:"×",                                     cfg:"MERGE_BUBBLE_SCALE_MAX",         note:"제자리 크기 대비 · 가로세로 같은 비율 · 큰 쪽 작은 쪽 둘 다 1 이면 안 변함" },
+            { k:"scaleMin",   label:"스케일 작은 쪽",v:0.98,    min:0.8,  max:1.5,step:0.01,unit:"×",                                     cfg:"MERGE_BUBBLE_SCALE_MIN",         note:"제자리 크기 대비" },
             { k:"scaleSec",   label:"스케일 편도",   v:1.1,  min:0.2,  max:3,  step:0.01,unit:"s", easeK:"scaleEase",  ease:"sineInOut",cfg:"MERGE_BUBBLE_SCALE_SEC",         note:"둥둥 편도와 따로 정한다" },
           ],
           g1: [
@@ -1637,6 +1690,280 @@
            표의 입력을 바꾸면 다음 재생부터 그 값으로 논다.
            ====================================================================== */
         var DEMOS = {};
+
+        /* 튜토리얼 손 시범 — 손끝 앵커와 A→B 좌표는 TutorialFingerMotion.ts 와 같은 규칙. */
+        function tutorialRatio(time, duration) {
+          return duration > 0 ? Math.max(0, Math.min(1, time / duration)) : 1;
+        }
+
+        function tutorialPath(a, b, config) {
+          var dx = b.x - a.x, dy = b.y - a.y;
+          return [
+            { x: a.x + dx * config.c1Along - dy * config.c1Offset, y: a.y + dy * config.c1Along + dx * config.c1Offset },
+            { x: a.x + dx * config.c2Along - dy * config.c2Offset, y: a.y + dy * config.c2Along + dx * config.c2Offset },
+          ];
+        }
+
+        // 직접 조작은 DecorateChangeFlow의 실제 판정을 시연한다.
+        var DECORATE_PRESS_SEC = 2;
+        var DECORATE_GAUGE_DELAY_SEC = 0.3;
+
+        function tutorialDemo(host, id, onTuned) {
+          var drag = id === "tutdrag", hold = id === "tuthold";
+          var st = makeStage(host, { cols: 3, rows: 3 });
+          var a = st.cellPos(drag ? 3 : 4), b = st.cellPos(drag ? 4 : 5);
+          st.board.style.touchAction = "none";
+          var hand, startItem, endItem, outcome, status;
+          var livePointer = null, holdToken = 0, take = null;
+          var finishPlay = null;
+          var overlay = document.createElement("canvas");
+          overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+          st.layer.appendChild(overlay);
+          var ctx = overlay.getContext("2d");
+          var delay = null;
+          if (id === "tuttap") {
+            var delayLabel = document.createElement("label");
+            delayLabel.textContent = "단계 지연 ";
+            delay = elm("select", "mfx-sel");
+            [["", "일반"], ["choreDelaySec", "심부름 / Start"], ["shopFreeDelaySec", "상점 무료"], ["freeDelaySec", "에너지 / 버블 FREE"]].forEach(function (item) {
+              var opt = document.createElement("option");
+              opt.value = item[0]; opt.textContent = item[1];
+              delay.appendChild(opt);
+            });
+            delayLabel.appendChild(delay);
+            st.wrap.appendChild(delayLabel);
+          }
+          if (drag) {
+            var shapes = elm("div", "mfx-io-row");
+            var curve = {};
+            PARAMS.tutdrag.forEach(function (row) { if (/^c[12]/.test(row.k)) curve[row.k] = row.v; });
+            [["직선", { c1Along: 0.333, c2Along: 0.667, c1Offset: 0, c2Offset: 0 }], ["기본 곡선", curve]].forEach(function (shape) {
+              var button = elm("button", "mfx-btn");
+              button.type = "button"; button.textContent = shape[0];
+              button.addEventListener("click", function () {
+                applyValues(id, shape[1]);
+                onTuned();
+              });
+              shapes.appendChild(button);
+            });
+            st.wrap.appendChild(shapes);
+          }
+          status = elm("div", "mfx-hint");
+          status.setAttribute("role", "status");
+          status.style.minHeight = "1.4em";
+          st.wrap.appendChild(status);
+
+          function art(name, at, size) {
+            var pic = st.spr('<img alt="" draggable="false" src="img/mfx/tutorial/' + name + '.png" width="' + size + '">');
+            pic.el.firstChild.style.display = "block";
+            return pic.set({ x: at.x, y: at.y });
+          }
+
+          function layers() {
+            if (finishPlay) {
+              finishPlay();
+              finishPlay = null;
+            }
+            st.clear();
+            take = null;
+            livePointer = null;
+            holdToken++;
+            status.textContent = "";
+            startItem = art(drag ? "log" : hold ? "flower-shelf" : "generator", a, hold ? 114 : 74);
+            endItem = drag ? art("log", b, 74) : null;
+            outcome = hold ? null : art(drag ? "merged-logs" : "generated-item", b, 70).set({ a: 0 });
+            hand = art("finger", a, Math.round(px(124))).set({ a: 0 });
+            st.layer.insertBefore(overlay, hand.el);
+            startItem.el.classList.add("is-hit");
+            startItem.el.style.cursor = drag ? "grab" : "pointer";
+            draw();
+          }
+
+          function draw(at, radius, width, fill, opacity, track) {
+            var w = st.layer.clientWidth, h = st.layer.clientHeight;
+            if (!w || !h) return;
+            var dpr = window.devicePixelRatio || 1;
+            var widthPx = Math.round(w * dpr), heightPx = Math.round(h * dpr);
+            if (overlay.width !== widthPx || overlay.height !== heightPx) {
+              overlay.width = widthPx; overlay.height = heightPx;
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+            ctx.translate(w / 2, h / 2);
+            if (drag) {
+              var c = tutorialPath(a, b, V.tutdrag);
+              ctx.beginPath();
+              ctx.moveTo(a.x, -a.y);
+              ctx.bezierCurveTo(c[0].x, -c[0].y, c[1].x, -c[1].y, b.x, -b.y);
+              ctx.strokeStyle = "#5e8ddd"; ctx.lineWidth = 2;
+              ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+              ctx.fillStyle = "#537ebb";
+              c.forEach(function (p) {
+                ctx.beginPath(); ctx.arc(p.x, -p.y, 3, 0, 2 * Math.PI); ctx.fill();
+              });
+            }
+            if (!at || opacity <= 0) return;
+            ctx.globalAlpha = opacity;
+            ctx.lineWidth = px(width);
+            ctx.beginPath();
+            ctx.arc(at.x, -at.y, px(radius), 0, 2 * Math.PI);
+            ctx.strokeStyle = track ? "rgba(255,249,231,.6)" : "#fff9e7";
+            ctx.stroke();
+            if (track && fill > 0) {
+              ctx.beginPath();
+              ctx.arc(at.x, -at.y, px(radius), -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * fill);
+              ctx.strokeStyle = "#ffc274";
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          }
+
+          function pose(x, y, scale, alpha) {
+            // 크기 0인 부모의 원점에 프리팹의 손끝 앵커를 맞춘다.
+            hand.el.style.left = "calc(50% + " + x + "px)";
+            hand.el.style.top = "calc(50% + " + (-y) + "px)";
+            hand.el.style.width = hand.el.style.height = "0px";
+            hand.el.style.transformOrigin = "0 0";
+            hand.el.style.transform = "scale(" + scale + ")";
+            hand.el.style.opacity = alpha;
+            hand.el.firstChild.style.transform = "translate(-9.68%,-3.03%)";
+          }
+
+          function announce(text) {
+            if (status.textContent !== text) status.textContent = text;
+          }
+
+          function showOutcome() {
+            var label = drag ? "아이템 합치기 완료" : hold ? "꾸미기 다시 고르기" : "재료 생성";
+            if (status.textContent === label) return;
+            if (drag) {
+              startItem.set({ a: 0 });
+              endItem.set({ a: 0 });
+            }
+            if (outcome) outcome.set({ a: 1 });
+            announce(label);
+          }
+
+          function tapFrame(t, f) {
+            var contact = f.approachSec + f.pressSec;
+            var enter = tutorialRatio(t, f.approachSec);
+            var recover = tutorialRatio(t - contact, f.releaseSec);
+            var press = t < contact ? tutorialRatio(t - f.approachSec, f.pressSec) : 1 - recover;
+            var ring = tutorialRatio(t - contact, f.ringSec);
+            pose(a.x + px(f.approachX) * (1 - enter), a.y + px(f.approachY) * (1 - enter),
+              1 + (f.pressScale - 1) * press, enter * (1 - recover));
+            draw(a, f.ringRadius * (1 + (f.ringExpand - 1) * ring), f.ringWidth, 1, t >= contact ? 1 - ring : 0);
+            startItem.set({ sx: 1 - 0.06 * press, sy: 1 - 0.06 * press });
+            if (t >= contact) showOutcome();
+          }
+
+          function dragFrame(t, f) {
+            var start = f.readySec + f.pickSec, arrive = start + f.moveSec, release = arrive + f.dropSec;
+            var u = tutorialRatio(t - start, f.moveSec);
+            var p = Math.max(0, Math.min(1, (EASE[f.moveEase] || EASE.linear)(u)));
+            var press = t < arrive ? tutorialRatio(t - f.readySec, f.pickSec) : 1 - tutorialRatio(t - arrive, f.dropSec);
+            var c = tutorialPath(a, b, f), point = bez3(a, c[0], c[1], b, p);
+            if (t < release) startItem.set({ x: point.x, y: point.y, sx: 1 + .08 * press, sy: 1 + .08 * press });
+            else showOutcome();
+            pose(point.x, point.y, 1 + (f.pickScale - 1) * press, tutorialRatio(t, f.readySec) * (1 - tutorialRatio(t - release, f.exitSec)));
+            draw();
+          }
+
+          function holdFrame(t, f) {
+            var release = f.approachSec + f.holdSec;
+            var enter = tutorialRatio(t, f.approachSec), leave = tutorialRatio(t - release, f.exitSec);
+            var ringDelay = Math.min(f.ringDelaySec, f.holdSec), ringStart = f.approachSec + ringDelay;
+            var fill = tutorialRatio(t - ringStart, f.holdSec - ringDelay);
+            pose(a.x + px(18) * (1 - enter), a.y - px(22) * (1 - enter),
+              t < f.approachSec ? 1 : f.pressScale + (1 - f.pressScale) * leave, enter * (1 - leave));
+            draw(a, f.ringRadius, f.ringWidth, fill, t >= ringStart ? 1 - leave : 0, true);
+            if (t >= release) showOutcome();
+          }
+
+          function play(repeated) {
+            layers();
+            var generation = st.gen;
+            var f = V[id];
+            var lead = !repeated && delay && delay.value ? f[delay.value] : 0;
+            var end = drag ? f.readySec + f.pickSec + f.moveSec + f.dropSec + f.exitSec :
+              hold ? f.approachSec + f.holdSec + f.exitSec : f.approachSec + f.pressSec + Math.max(f.releaseSec, f.ringSec);
+            var duration = lead + end + f.repeatSec;
+            var sample = drag ? dragFrame : hold ? holdFrame : tapFrame;
+            return new Promise(function (done) {
+              finishPlay = done;
+              tw(duration, "linear", function (v) {
+                if (generation !== st.gen) return;
+                var time = v * duration - lead;
+                if (time >= 0) sample(Math.min(time, end), f);
+                else announce("손가락 표시 대기");
+                if (time >= 0 && status.textContent === "손가락 표시 대기") announce("");
+              }).then(function () {
+                if (finishPlay !== done) return;
+                finishPlay = null;
+                done();
+              });
+            });
+          }
+
+          function beginInput(event) {
+            if (livePointer != null || event.button !== 0) return;
+            var point = toLocal(st, event);
+            if (Math.hypot(point.x - a.x, point.y - a.y) > CELL * .54) return;
+
+            event.preventDefault();
+            if (st.playing || status.textContent) layers();
+            st.userTook = true;
+            st.board.setPointerCapture(event.pointerId);
+            livePointer = event.pointerId;
+            take = point;
+            if (!hold) return;
+
+            var mine = ++holdToken, f = V.tuthold, started = performance.now();
+            function fill(now) {
+              if (holdToken !== mine) return;
+              var elapsed = (now - started) / 1000;
+              var ratio = tutorialRatio(elapsed - DECORATE_GAUGE_DELAY_SEC, DECORATE_PRESS_SEC - DECORATE_GAUGE_DELAY_SEC);
+              draw(a, f.ringRadius, f.ringWidth, ratio, elapsed >= DECORATE_GAUGE_DELAY_SEC ? 1 : 0, true);
+              if (elapsed >= DECORATE_PRESS_SEC) {
+                showOutcome();
+                livePointer = null;
+                draw();
+              } else requestAnimationFrame(fill);
+            }
+            requestAnimationFrame(fill);
+          }
+
+          st.board.addEventListener("pointerdown", beginInput);
+          st.board.addEventListener("pointermove", function (event) {
+            if (event.pointerId !== livePointer) return;
+            var p = toLocal(st, event);
+            if (drag) startItem.set({ x: a.x + p.x - take.x, y: a.y + p.y - take.y });
+            if (hold && Math.hypot(p.x - take.x, p.y - take.y) > px(15)) layers();
+          });
+          st.board.addEventListener("pointerup", function (event) {
+            if (event.pointerId !== livePointer) return;
+            var p = toLocal(st, event);
+            livePointer = null;
+            holdToken++;
+            if (drag && Math.hypot(p.x - b.x, p.y - b.y) < CELL * .65) showOutcome();
+            else if (!drag && !hold && Math.hypot(p.x - take.x, p.y - take.y) < DRAG_THRESHOLD_PX) showOutcome();
+            else layers();
+          });
+          st.board.addEventListener("pointercancel", function () { if (livePointer != null) layers(); });
+          st.board.addEventListener("contextmenu", function (event) { if (livePointer != null) event.preventDefault(); });
+
+          return {
+            st: st, reset: layers, play: play, repeatGapMs: 0,
+            tune: drag ? function () { if (!st.playing) draw(); } : null,
+            hint: drag ? "왼쪽 장작을 오른쪽으로 끌어 보세요 · 점 두 개는 베지어 제어점" :
+              hold ? "화분 선반을 꾹 눌러 보세요. 직접 조작은 게임과 같은 " + DECORATE_PRESS_SEC + "초입니다." : "프라이팬을 짧게 탭해 보세요",
+          };
+        }
+
+        DEMOS.tuttap = function (host) { return tutorialDemo(host, "tuttap"); };
+        DEMOS.tutdrag = function (host, onTuned) { return tutorialDemo(host, "tutdrag", onTuned); };
+        DEMOS.tuthold = function (host) { return tutorialDemo(host, "tuthold"); };
+
 
         /* A1 · 클릭 --------------------------------------------------------- */
         DEMOS.a1 = function (host) {
@@ -3276,6 +3603,15 @@
            카탈로그 — 설명 · 타이밍 표 · 코드. 데모의 값과 여기 값이 같아야 한다.
            ====================================================================== */
         var CATALOG = [
+          { group: "tutorial", id: "tuttap", no: "U1", title: "튜토리얼 — 탭", state: "ok", label: "클라 연결",
+            memo: "시범은 기존 손가락 스프라이트를 사용합니다. 심부름 0.5초, 상점 무료 0.8초, 에너지·버블 FREE 2초가 단계 지연 기본값입니다. 무대 메뉴에서 단계 지연을 바꿔 미리 볼 수 있습니다.",
+            code: "TutorialFingerMotion.tap() · MERGE_FX.tuttap\nBoardGuideLines.ts · VillageGuideLines.ts에서 단계 지연을 읽습니다." },
+          { group: "tutorial", id: "tutdrag", no: "U2", title: "튜토리얼 — 병합 드래그", state: "ok", label: "클라 연결",
+            memo: "제어점 두 개의 수직 비율을 0으로 두면 직선입니다. 비율을 양수나 음수로 바꾸면 반대 방향으로 휘어집니다. 이동 이징과 시간은 경로와 별도로 조절합니다. 창고로 끌어 넣는 안내에도 같은 손가락 동작을 사용합니다.",
+            code: "TutorialFingerMotion.drag() · MERGE_FX.tutdrag\nA = 출발 칸 중심, B = 도착 칸 또는 창고 버튼 중심\nC1·C2 = A + 진행 비율 × (B−A) + 수직 비율 × 90° 회전한 (B−A)" },
+          { group: "tutorial", id: "tuthold", no: "U3", title: "튜토리얼 — 롱프레스", state: "ok", label: "클라 연결",
+            memo: "꾸미기 다시 고르기 안내에서 손과 링을 시범 재생합니다. 실제로 꾸미기를 누르면 시범이 접히고 기존 꾸미기 게이지가 입력을 안내합니다.",
+            code: "TutorialFingerMotion.hold() · MERGE_FX.tuthold\nDecorateChangeFlow의 실제 입력 판정은 2초입니다." },
           { group: "transition", id: "curtain", no: "T1", title: "화면 전환 커튼", state: "ok", label: "클라 구현", isNew: true, added: "2026-11-09",
             memo: "시작·종료 위치는 값이 아니라 화면 높이(H)다 — 월페이퍼 아랫변이 화면 윗변에 닿는 자리에서 내려오고(내려옴) 그 자리까지 올라간다(걷힘). 그래서 어떤 해상도든 화면 밖에서 시작해 화면 밖에서 끝난다. 안착 높이는 화면 아래변 기준이라 해상도와 무관하다. 월페이퍼가 아랫변 위로 2000px 이라 안착 뒤 덮는 높이는 1920 까지다 — 그보다 긴 화면은 윗변이 빈다. 무대 위 버튼으로 두 화면 높이를 견준다. 무대의 머문 시간(0.6초)은 무대 전용이다 — 클라는 도착 화면이 걷을 때까지(최소 0.3초, 상한 5초) 닫아 둔다(TransitionCurtain.ts).",
             dropped: "옛 클립(Popup_Wallpaper_show/hide)의 불투명도 페이드와 1360 · 1600 절대 높이 — 시작·종료가 화면 밖이라 페이드는 보이지 않고, 절대 높이는 긴 화면에서 월페이퍼가 화면 안에서 시작·끝나는 원인이라 화면 높이 기준으로 바꿨다(2026-11-09). 이징은 클립 곡선(베지어)과 가장 가까운 cubicIn 이다.",
@@ -3897,6 +4233,7 @@
           var no = elm("span", "mfx-no");
           no.textContent = spec.no;
           var h3 = document.createElement("h3");
+          if (spec.group === "tutorial") item.id = spec.id;
           h3.textContent = spec.title;
           var state = elm("span", "mfx-state " + STATE_CLASS[spec.state]);
           state.textContent = spec.label;
@@ -4024,7 +4361,7 @@
               if (sel && document.activeElement !== sel) sel.value = vals[d.easeK];
               saveSoon();
             }
-            function after() { mark(); if (sid) broadcastStyle(sid); }
+            function after() { mark(); if (sid) broadcastStyle(sid); if (demo && demo.tune) demo.tune(); }
             if (input) {
               input.addEventListener("input", function () {
                 var n = parseFloat(input.value);
@@ -4127,7 +4464,10 @@
           /* reset() 을 여기서 부르면 안 된다 — 카드가 아직 문서에 붙기 전이라
              getBoundingClientRect() 가 전부 0 이고, 창고 슬롯처럼 화면 좌표를 읽어
              자리를 잡는 것들이 죄다 무대 한가운데로 겹쳐 버린다. 붙인 뒤에 부른다. */
-          var demo = DEMOS[spec.id](host);
+          var demo = DEMOS[spec.id](host, function () {
+            rowEls.forEach(function (row) { row.mark(); });
+            if (demo.tune) demo.tune();
+          });
           hint.textContent = demo.hint || "";
 
           var entry = { demo: demo, btn: btn, played: false, spec: spec };
@@ -4168,19 +4508,23 @@
           return item;
         }
 
-        function run(entry) {
-          if (entry.btn.disabled) return;
+        function run(entry, repeated) {
+          var demo = entry.demo;
+          if (entry.btn.disabled || (repeated && (!LOOP || demo.st.userTook))) return;
+          demo.st.userTook = false;
           entry.btn.disabled = true;
           entry.btn.textContent = "재생 중";
           entry.demo.st.playing = true;              // 시연 중에만 손을 막는다
           /* catch 가 없으면 시연이 한 번 튕겼을 때 playing 이 true 로 남아
              그 카드의 드래그·클릭이 영구히 죽는다. 반드시 풀어 준다. */
-          Promise.resolve(entry.demo.play()).catch(function () {}).then(function () {
+          Promise.resolve(demo.play(repeated)).catch(function () {}).then(function () {
             entry.demo.st.playing = false;
             entry.btn.disabled = false;
             entry.btn.textContent = "시연 재생";
-            if (LOOP && !entry.demo.st.userTook) setTimeout(function () { run(entry); }, 700);
-            entry.demo.st.userTook = false;
+            if (LOOP && !demo.st.userTook) {
+              var customGap = demo.repeatGapMs != null;
+              setTimeout(function () { run(entry, customGap); }, customGap ? demo.repeatGapMs : 700);
+            }
           });
         }
 
@@ -4191,6 +4535,7 @@
           text: document.getElementById("mfx-text-list"),
           gap: document.getElementById("mfx-gap-list"),
           hint: document.getElementById("mfx-hint-list"),
+          tutorial: document.getElementById("mfx-tutorial-list"),
         };
         /* NEW 카드는 원래 섹션이 아니라 맨 위 「최근 추가」 로 그린다(복제 아님 - 한 카드 = 한 무대). 추가일(added) 내림차순,
            같은 날은 CATALOG 순서. NEW 를 떼면 원래 섹션으로 돌아간다. 섹션 제목 · 내비 숫자는 여기서 센다 */
@@ -4215,6 +4560,14 @@
           if (nav) nav.textContent = nav.getAttribute("data-label") + " " + n;
           if (n === 0) { if (sec) sec.style.display = "none"; if (nav) nav.style.display = "none"; }   // 카드가 다 최근으로 올라가 빈 섹션은 감춘다
         });
+        var tutorialSection = document.getElementById("tutorial");
+        var toolbar = document.querySelector(".mfx-bar");
+        function updateTutorialTop() {
+          tutorialSection.style.setProperty("--mfx-bar-height", toolbar.offsetHeight + "px");
+        }
+        updateTutorialTop();
+        if (typeof ResizeObserver === "function") new ResizeObserver(updateTutorialTop).observe(toolbar);
+
         /* 문서에 다 붙고 레이아웃이 잡힌 다음에 첫 배치를 만든다 */
         requestAnimationFrame(function () {
           running.forEach(function (e) { e.demo.reset(); });
