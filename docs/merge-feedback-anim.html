@@ -2042,7 +2042,7 @@
           /* 손가락 알파 - 페이드인(fadeInSec)은 사이클 시작부터 알파만 올리고(이동은 그 뒤), 페이드아웃(fadeOutSec)은 떼는 순간(leaveAt)부터 알파만 내리며, 사라짐 시간(exitSec)이 지나면 끈다. */
           function handAlpha(t, f, leaveAt) {
             if (t >= leaveAt + f.exitSec) return 0;
-            return tutorialRatio(t, f.fadeInSec) * (t < leaveAt ? 1 : 1 - tutorialRatio(t - leaveAt, f.fadeOutSec));
+            return tutorialRatio(t, f.fadeInSec) * (t < leaveAt ? 1 : 1 - tutorialRatio(t - leaveAt, Math.min(f.fadeOutSec, f.exitSec)));
           }
 
           function tapFrame(cycle, f) {
@@ -2083,7 +2083,7 @@
             pose(a.x + px(18) * (1 - enter), a.y - px(22) * (1 - enter),
               t < f.approachSec ? 1 : f.pressScale + (1 - f.pressScale) * leave, alpha);
             // 링은 손과 같은 사라짐 구간(fadeOutSec / exitSec)으로 걷힌다.
-            draw(a, HOLD_RING.radius, HOLD_RING.width, fill, t >= ringStart ? (t >= release + f.exitSec ? 0 : t < release ? 1 : 1 - tutorialRatio(t - release, f.fadeOutSec)) : 0, true);
+            draw(a, HOLD_RING.radius, HOLD_RING.width, fill, t >= ringStart ? (t >= release + f.exitSec ? 0 : t < release ? 1 : 1 - tutorialRatio(t - release, Math.min(f.fadeOutSec, f.exitSec))) : 0, true);
             // 꾸미기 눌림 크기 - 손이 닿는 순간(approachSec) 1 -> holdScale, 손을 떼면 holdScale -> 1 (실제 꾸미기 롱클릭에는 없는 시범 전용 값)
             var pressed = 1 + (f.holdScale - 1) * (t < f.approachSec ? 0 : tutorialRatio(Math.min(t, release) - f.approachSec, f.holdScaleInSec));
             var size = t < release ? pressed : pressed + (1 - pressed) * tutorialRatio(t - release, f.holdScaleOutSec);
