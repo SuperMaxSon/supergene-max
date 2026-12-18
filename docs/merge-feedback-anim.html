@@ -14,6 +14,10 @@
     <style>
       .mfx-board { border-radius: 17px; padding: 7px 8px 11px; }            /* BoardGeometry.ts:29-33 · BoardPlate 9슬라이스 border 17 */
       .mfx-layer { top: 7px; left: 8px; right: 8px; bottom: 11px; }
+      .mfx-radios { display: inline-flex; gap: 14px; flex-wrap: wrap; }
+      .mfx-radios label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; }
+      .mfx-use { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.5; background: #1B5E20; color: #fff; }   /* tutfocus.style 이 고른 쪽 카드 표시 */
+      .mfx-use.is-off { background: #9E9E9E; }
       .mfx-new { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #D32F2F; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; }   /* 새로 들어온 카드 표시 */
       .mfx-cells { gap: 0; }                                                 /* BoardGeometry.ts:27 CELL_GAP 0 */
       .mfx-cell { width: 96px; height: 96px; border-radius: 0; box-shadow: none; }   /* BoardGeometry.ts:25 CELL_SIZE · 칸 그림 없음(평면 체커) */
@@ -153,7 +157,7 @@
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
           <span class="tag">연출 23종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.7 · 2026-12-18 14:44</span>
+          <span class="tag" id="mfx-ver">v5.7 · 2026-12-18 15:10</span>
         </div>
       </div>
     </header>
@@ -4913,6 +4917,16 @@
            한쪽에서 고친 값이 다른 카드 입력칸에 안 비치면 "따로 논다" 고 오해한다.
            그래서 같은 스타일을 보고 있는 표는 전부 같이 갱신한다. */
         var STYLE_VIEWS = [];
+        var USE_BADGES = [], RADIO_SEQ = 0;
+        /* U4 / U5 카드 머리에 tutfocus.style 이 고른 쪽을 표시한다 - 0 = U4(포커스) / 1 = U5(수렴 포커스). 시연은 두 카드 모두 계속 돈다 */
+        function updateUseBadges() {
+          var conv = Math.round(V.tutfocus.style) === 1;
+          USE_BADGES.forEach(function (b) {
+            var on = (b.id === "tutconv") === conv;
+            b.el.textContent = on ? "클라 사용 중" : "미사용 (연출 방식)";
+            b.el.classList.toggle("is-off", !on);
+          });
+        }
         var REFRESH = [];                    // 카드별 "현재 V 로 다시 맞춰라" 콜백
         function broadcastStyle(sid) {
           STYLE_VIEWS.forEach(function (v) { if (v.sid() === sid) v.sync(); });
@@ -5060,6 +5074,11 @@
             if (demo && demo.layout) demo.layout();
           });
           head.appendChild(no); head.appendChild(h3);
+          if (spec.id === "tutfocus" || spec.id === "tutconv") {
+            var useTag = elm("span", "mfx-use");
+            USE_BADGES.push({ id: spec.id, el: useTag });
+            head.appendChild(useTag);
+          }
           if (spec.isNew) { var tagNew = elm("span", "mfx-new"); tagNew.textContent = "NEW"; head.appendChild(tagNew); }
           head.appendChild(state);
           head.appendChild(spacer); head.appendChild(wideBtn); head.appendChild(resetBtn); head.appendChild(copyBtn);
@@ -5095,8 +5114,23 @@
             tdL.textContent = d.label;
             var tdV = document.createElement("td");
             tdV.className = "mfx-vcell";
-            var input = null, pick = null, range = null;
-            if (d.opts) {
+            var input = null, pick = null, range = null, radios = null;
+            if (d.cfg === "TUTFOCUS_STYLE") {
+              /* 연출 방식은 숫자 칸이 아니라 둘 중 하나를 고르는 라디오다 - 값은 같은 V.tutfocus.style(0 / 1) */
+              radios = [];
+              var group = elm("span", "mfx-radios");
+              var rname = "mfx-radio-" + (RADIO_SEQ++);
+              [[0, "포커스 (단색 딤)"], [1, "수렴 포커스"]].forEach(function (o) {
+                var lab = document.createElement("label");
+                var rb = document.createElement("input");
+                rb.type = "radio"; rb.name = rname; rb.value = String(o[0]);
+                lab.appendChild(rb);
+                lab.appendChild(document.createTextNode(o[1]));
+                group.appendChild(lab);
+                radios.push(rb);
+              });
+              tdV.appendChild(group);
+            } else if (d.opts) {
               /* 숫자가 아닌 값도 여기서 고른다 — 문구 스타일이 그렇다 */
               pick = document.createElement("select");
               pick.className = "mfx-sel";
@@ -5172,6 +5206,8 @@
               if (range && document.activeElement !== range) range.value = vals[d.k];
               if (input && document.activeElement !== input) input.value = vals[d.k];
               if (pick && document.activeElement !== pick) pick.value = vals[d.k];
+              if (radios) radios.forEach(function (rb) { rb.checked = Number(rb.value) === Math.round(vals[d.k]); });
+              if (radios) updateUseBadges();
               if (sel && document.activeElement !== sel) sel.value = vals[d.easeK];
               saveSoon();
             }
@@ -5193,6 +5229,13 @@
                 after();
               });
             }
+            if (radios) radios.forEach(function (rb) {
+              rb.addEventListener("change", function () {
+                if (!rb.checked) return;
+                vals[d.k] = Number(rb.value);
+                after();
+              });
+            });
             if (pick) pick.addEventListener("change", function () {
               vals[d.k] = pick.value; mark();
               if (d.opts === "FLOAT_STYLES") renderStyle();   // 고른 스타일의 값 표로 갈아 끼운다
@@ -5322,6 +5365,7 @@
             }
             demo.reset();
           });
+          updateUseBadges();
           return item;
         }
 
