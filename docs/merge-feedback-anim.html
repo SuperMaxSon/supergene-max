@@ -90,7 +90,7 @@
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
           <span class="tag">연출 22종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.3 · 2026-12-17 22:17</span>
+          <span class="tag" id="mfx-ver">v5.3 · 2026-12-18 10:04</span>
         </div>
       </div>
     </header>
@@ -1648,34 +1648,49 @@
           for (var i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) | 0;
           return "mfx.tune.v2." + (h >>> 0).toString(36);
         })();
-        // 서명 없는 옛 키와 다른 서명의 저장본은 지운다.
+        // 파동과 링 키만 빠진 v5.2 저장본은 v5.3에서 같은 기본값으로 읽을 수 있다.
+        var COMPATIBLE_STORE_KEY = STORE_KEY === "mfx.tune.v2.do1ubh" ? "mfx.tune.v2.rr5fd2" : null;
         try {
           for (var si = localStorage.length - 1; si >= 0; si--) {
             var sk = localStorage.key(si);
-            if (sk && sk.indexOf("mfx.tune.") === 0 && sk !== STORE_KEY) localStorage.removeItem(sk);
+            if (sk && sk.indexOf("mfx.tune.") === 0 && sk !== STORE_KEY && sk !== COMPATIBLE_STORE_KEY) localStorage.removeItem(sk);
           }
         } catch (e) {}
         var saveTimer = null;
         function saveNow() {
-          try { localStorage.setItem(STORE_KEY, JSON.stringify(V)); } catch (e) {}
+          try {
+            localStorage.setItem(STORE_KEY, JSON.stringify(V));
+            if (COMPATIBLE_STORE_KEY) localStorage.removeItem(COMPATIBLE_STORE_KEY);
+          } catch (e) {}
         }
         function saveSoon() {
           if (saveTimer) clearTimeout(saveTimer);
           saveTimer = setTimeout(saveNow, 250);
         }
         function storeClear() {
-          try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+          try {
+            localStorage.removeItem(STORE_KEY);
+            if (COMPATIBLE_STORE_KEY) localStorage.removeItem(COMPATIBLE_STORE_KEY);
+          } catch (e) {}
+        }
+        function readStore(key) {
+          if (!key) return null;
+          try {
+            var raw = localStorage.getItem(key);
+            var saved = raw == null ? null : JSON.parse(raw);
+            return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : null;
+          } catch (e) {
+            return null;
+          }
         }
         var restoredCount = 0;
         (function restore() {
-          var raw = null;
-          try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return; }
-          if (!raw) return;
-          var saved;
-          try { saved = JSON.parse(raw); } catch (e) { storeClear(); return; }
-          if (!saved || typeof saved !== "object") { storeClear(); return; }
+          var current = readStore(STORE_KEY);
+          var saved = current || readStore(COMPATIBLE_STORE_KEY);
+          if (!saved) return;
           Object.keys(saved).forEach(function (id) { applyValues(id, saved[id]); });
           restoredCount = changedCount();
+          if (!current) saveNow();
         })();
 
         /* ======================================================================
