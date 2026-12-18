@@ -81,12 +81,13 @@
       .tf-idle .tf-spot { display: block; }
       @keyframes tf-blink { 50% { opacity: .3; } }
       .tf-dim { left: 0; top: 0; pointer-events: none; }
-      .tf-block { display: none; width: 600px; height: 200px; pointer-events: none; }
-      .tf-port { left: 0; top: 15px; width: 170px; height: 170px; border-radius: 50%; border: 10px solid #ff9a3c; background: #fff6e0; overflow: hidden; }
+      /* 블록 노드 700x300(ViewIngame 프리팹) - 중심 (350, 150)이 배치 결과 자리. 안쪽 좌표는 프리팹 값(블록 중심 기준, y 위 +)을 이 왼쪽 위 기준으로 환산한 것 */
+      .tf-block { display: none; width: 700px; height: 300px; pointer-events: none; }
+      .tf-port { left: 23px; top: 63px; width: 170px; height: 170px; border-radius: 50%; border: 10px solid #ff9a3c; background: #fff6e0; overflow: hidden; }   /* 초상 중심 (-242, +2) */
       .tf-port img { width: 100%; height: 100%; object-fit: cover; }
-      .tf-say { left: 150px; top: 0; width: 450px; height: 200px; }
-      .tf-say > div { top: 0; height: 200px; }
-      .tf-saytxt { left: 215px; top: 0; width: 350px; height: 200px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 29px; font-weight: 800; line-height: 1.3; color: #8a3d2b; }
+      .tf-say { left: 208px; top: 2.75px; width: 482.6px; height: 218.5px; }                  /* 말풍선 왼쪽 -142, 폭 482.6, 높이 218.5, 세로 중심 +38 */
+      .tf-say > div { top: 0; height: 218.5px; }
+      .tf-saytxt { left: 257.4px; top: 30.3px; width: 380px; height: 152px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 29px; font-weight: 800; line-height: 1.3; color: #8a3d2b; }
       /* C2 놓을 칸 표시 — 클라 Effect/prefab/merge_effect_loop. 보드 레이어 맨 앞(칩 아래)에 끼운다(BoardInputNode.ts:93-97 HoverFxLayer). */
       .mfx-hover-ring, .mfx-hover-ray { pointer-events: none; }
       .mfx-hover-ring img { display: block; width: 123px; height: 123px; }                  /* ring_glow 123×123 · 일반 알파(770/771) */
@@ -151,8 +152,8 @@
         <div class="doc-meta">
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
-          <span class="tag">연출 22종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.7 · 2026-12-18 12:11</span>
+          <span class="tag">연출 23종 · 값 저장 · 주고받기</span>
+          <span class="tag" id="mfx-ver">v5.7 · 2026-12-18 14:07</span>
         </div>
       </div>
     </header>
@@ -1402,7 +1403,7 @@
            ====================================================================== */
         var EASE_LIST = ["linear","quadIn","cubicIn","quartIn","quintIn","sineIn","quadOut","cubicOut","quartOut","sineOut","quadInOut","sineInOut","circIn","circOut","backIn","backOut"];
         /* 클라 MERGE_FX 에 없는 웹 전용 장면 - scripts/mfx-sync.js 가 이 id 의 PARAMS 를 대조 · 재작성에서 뺀다 */
-        var WEB_ONLY = ["g1"];
+        var WEB_ONLY = ["g1","tutconv"];
 
         var PARAMS = {
           tuttap: [
@@ -1466,6 +1467,18 @@
             { k:"holePad", label:"구멍 여백", v:12, min:0, max:40, step:1, unit:"px", cfg:"TUTFOCUS_HOLE_PAD", note:"크기 미지정 단계의 사방 여백 · 고정 규격 구멍은 영향 없음" },
             { k:"edgeSoft", label:"경계 번짐", v:1, min:0, max:8, step:0.5, unit:"px", cfg:"TUTFOCUS_EDGE_SOFT", note:"구멍 가장자리 번짐 폭 · 웹은 블러로 근사" },
             { k:"bubbleGap", label:"말풍선 간격", v:40, min:0, max:120, step:1, unit:"px", cfg:"TUTFOCUS_BUBBLE_GAP", note:"말풍선과 구멍 사이 · 가로 화면은 좌우 여분 문턱에도 쓰임" },
+          ],
+          tutconv: [
+            { k:"convergeSec", label:"수렴 시간", v:0.45, min:0.1, max:1.5, step:0.01, unit:"s", cfg:"TUTCONV_CONVERGE_SEC", note:"12-15 FOCUS_DURATION_SEC · 딤이 구멍으로 모이는 시간" },
+            { k:"featherStart", label:"시작 페더", v:220, min:0, max:400, step:1, unit:"px", cfg:"TUTCONV_FEATHER_START", note:"12-15 START_FEATHER_PX · 수렴 시작 때 구멍 경계 번짐 폭(디자인 px)" },
+            { k:"featherEnd", label:"안착 페더", v:14, min:0, max:60, step:1, unit:"px", cfg:"TUTCONV_FEATHER_END", note:"12-15 END_FEATHER_PX · 안착 뒤 번짐 폭" },
+            { k:"startRadius", label:"시작 반경 (구멍 주변)", v:0, min:0, max:400, step:1, unit:"px", cfg:"TUTCONV_START_RADIUS", note:"0 = 화면 모서리에서 시작(12-15 방식) / 값 = 구멍 가장자리에서 N px 안에서만 수렴, 바깥은 처음부터 딤" },
+            { k:"expandMargin", label:"시작 반경 여유", v:36, min:0, max:200, step:1, unit:"px", cfg:"TUTCONV_EXPAND_MARGIN", note:"12-15 EXPAND_MARGIN_PX · 시작 반경 = 구멍에서 가장 먼 화면 모서리 거리 + 이 값" },
+            { k:"easePower", label:"감속 지수", v:2.4, min:1, max:5, step:0.1, unit:"", cfg:"TUTCONV_EASE_POWER", note:"12-15 EASE_POWER · eased = 1 - (1 - p)^값" },
+            { k:"rampRatio", label:"딤 오름 구간", v:0.35, min:0.05, max:1, step:0.01, unit:"비율", cfg:"TUTCONV_RAMP_RATIO", note:"12-15 INTENSITY_RAMP_RATIO · 전체 딤이 0 에서 오르는 구간(수렴 시간 비율, smoothstep)" },
+            { k:"dimAlpha", label:"딤 알파", v:0.8, min:0, max:1, step:0.01, unit:"비율", cfg:"TUTCONV_DIM_ALPHA", note:"안착 시 딤 알파 · 12-15 프리팹 holeBack 검정 불투명도 204/255" },
+            { k:"holeRadius", label:"구멍 모서리", v:21, min:0, max:60, step:1, unit:"px", cfg:"TUTCONV_HOLE_RADIUS", note:"12-15 CORNER_RADIUS_PX · 디자인 px · 실제 = min(값, 반폭, 반높이)" },
+            { k:"holePad", label:"구멍 여백", v:12, min:0, max:40, step:1, unit:"px", cfg:"TUTCONV_HOLE_PAD", note:"크기 미지정 단계의 사방 여백 · 고정 규격 구멍은 영향 없음 (U4 와 같은 의미)" },
           ],
           curtain: [
             { k:"showSec",   label:"내려옴",        v:0.8,  min:0.1,  max:1.5, step:0.01, unit:"s", easeK:"showEase",   ease:"cubicIn", cfg:"CURTAIN_SHOW_SEC",             note:"화면 윗변 밖에서 안착 높이까지" },
@@ -1749,7 +1762,7 @@
         // ar5o5f(v5.4)는 손끝 앵커를 0~1(이미지 왼쪽 아래 0), c1nt8b(v5.5)는 -1~1(이미지 가운데 0)로 저장했다 - 손끝 기준 보정(0 = 손끝이 대상 가운데)으로 바꿔 읽는다. 1iysckr(v5.6)은 이미 손끝 기준이다.
         var ANCHOR_RANGE01_STORE_KEY = "mfx.tune.v2.ar5o5f";
         var ANCHOR_CENTERED_STORE_KEY = "mfx.tune.v2.c1nt8b";
-        var COMPATIBLE_STORE_KEYS = STORE_KEY === "mfx.tune.v2.cshv49" ? ["mfx.tune.v2.7hb9u2", "mfx.tune.v2.1e1w12y", "mfx.tune.v2.1p7edia", "mfx.tune.v2.k9zp87", "mfx.tune.v2.oz38zz", "mfx.tune.v2.1w9p5x6", "mfx.tune.v2.isttrx", "mfx.tune.v2.1b00u2y", "mfx.tune.v2.1eqykyf", "mfx.tune.v2.1i7xzog", "mfx.tune.v2.iis170", "mfx.tune.v2.1iysckr", ANCHOR_CENTERED_STORE_KEY, ANCHOR_RANGE01_STORE_KEY, "mfx.tune.v2.do1ubh", "mfx.tune.v2.rr5fd2"] : [];
+        var COMPATIBLE_STORE_KEYS = STORE_KEY === "mfx.tune.v2.uuv2oj" ? ["mfx.tune.v2.cshv49", "mfx.tune.v2.13trnqu", "mfx.tune.v2.1ygssql", "mfx.tune.v2.7hb9u2", "mfx.tune.v2.1e1w12y", "mfx.tune.v2.1p7edia", "mfx.tune.v2.k9zp87", "mfx.tune.v2.oz38zz", "mfx.tune.v2.1w9p5x6", "mfx.tune.v2.isttrx", "mfx.tune.v2.1b00u2y", "mfx.tune.v2.1eqykyf", "mfx.tune.v2.1i7xzog", "mfx.tune.v2.iis170", "mfx.tune.v2.1iysckr", ANCHOR_CENTERED_STORE_KEY, ANCHOR_RANGE01_STORE_KEY, "mfx.tune.v2.do1ubh", "mfx.tune.v2.rr5fd2"] : [];
         try {
           for (var si = localStorage.length - 1; si >= 0; si--) {
             var sk = localStorage.key(si);
@@ -2184,8 +2197,9 @@
         /* 튜토리얼 포커스 시연 (U4) - TutorialFocusDim.ts 의 알파 진행(선형 오름 / 걷힘, 프레임당 dt 0.05s 상한)과 같은 식이다.
            구멍 모양(셰이더)과 말풍선 배치(TutorialBubblePlacement.ts)는 근사다. 좌표는 전부 디자인 px 이고 .tf-screen 이 CSS scale 로 줄어든다. */
         var TF_H = 1280, TF_COL = 720;
-        var TF_BLOCK_W = 600, TF_BLOCK_H = 200;                 /* TutorialBubblePlacement.ts BUBBLE_BLOCK_W / H */
-        var TF_SAFE_TOP = 500, TF_SAFE_BOTTOM = -508;           /* 화면 가운데 원점 y 위가 + · 위 HUD 아래 / 아래 독 위(목업 값) */
+        var TF_BLOCK_W = 600, TF_BLOCK_H = 200;                 /* TutorialBubblePlacement.ts BUBBLE_BLOCK_W / H (배치 계산 가정 크기) */
+        var TF_NODE_W = 700, TF_NODE_H = 300;                   /* 실제 그리는 블록 노드 크기(ViewIngame.prefab) - 중심이 배치 결과 자리 */
+        var TF_SAFE_TOP = 500, TF_SAFE_BOTTOM = -482.5;         /* 화면 가운데 원점 y 위가 + · IngameTutorialDirector.ts SAFE_TOP_DESIGN_Y / SAFE_BOTTOM_DESIGN_Y */
         var TF_IMG = "img/mfx/tutorial/";
         var TF_MOCKS = [
           { id: "port", label: "세로 720 x 1280", w: 720, k: 0.3 },
@@ -2204,6 +2218,15 @@
           n.style.borderImageSource = "url(" + TF_IMG + file + ")";
           n.style.borderImageSlice = t + " " + r + " " + bt + " " + l + " fill";
           return n;
+        }
+        /* 12-15 셰이더 식 - 둥근 사각형 부호 거리(구멍 가운데 원점, b = 반폭 / 반높이, r = 모서리)와 GLSL smoothstep */
+        function tfSdRoundedBox(px, py, bx, by, r) {
+          var qx = Math.abs(px) - Math.max(bx - r, 0), qy = Math.abs(py) - Math.max(by - r, 0);
+          return Math.sqrt(Math.pow(Math.max(qx, 0), 2) + Math.pow(Math.max(qy, 0), 2)) + Math.min(Math.max(qx, qy), 0) - r;
+        }
+        function tfSmoothstep(e0, e1, x) {
+          var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+          return t * t * (3 - 2 * t);
         }
         function tfRoundRect(ctx, x, y, w, h, r) {
           r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -2238,8 +2261,10 @@
           return { x: 0, y: edgeTopY, side: "edge-top" };
         }
 
-        /* 목업 하나 - 화면(디자인 px) + 딤 캔버스 + 말풍선 블록 + 알파 상태기계. 값은 매 프레임 V.tutfocus 에서 읽는다. */
-        function tfBuildMock(spec, p, owner) {
+        /* 목업 하나 - 화면(디자인 px) + 딤 캔버스 + 말풍선 블록 + 알파 상태기계. 값은 매 프레임 p(= V[장면 id])에서 읽는다.
+           style "dim" = U4 알파 오름 / 걷힘, "converge" = U5 수렴(구멍 밖 딤을 픽셀 단위 SDF 로 그린다 - 걷힘은 즉시 idle). */
+        function tfBuildMock(spec, p, owner, style) {
+          var conv = style === "converge";
           var W = spec.w, k = spec.k, ox = (W - TF_COL) / 2;         /* k 는 레이아웃이 setK 로 바꾼다(표시 배율) */
           var dpr = Math.min(2, window.devicePixelRatio || 1);
           var box = elm("div", "tf-box tf-idle");
@@ -2328,16 +2353,17 @@
           var block = tfBox(screen, "", "tf-block");
           tfBox(block, "", "tf-port");
           tfImg(block.querySelector(".tf-port"), "img/npc/Poppy.png", "");
-          /* 말풍선 박스 197x220 - 가로 3슬라이스(border 98 / 99). 가운데는 1px 열을 늘려 채운다 */
+          /* 말풍선 박스 폭 482.6 x 높이 218.5 - 가로 3슬라이스(border 98 / 99). 양끝은 고정 폭, 가운데는 1px 열을 늘려 채운다. 세로는 그림을 218.5 로 늘린다 */
           var say = tfBox(block, "", "tf-say");
           var bubbleUrl = "url(" + TF_IMG + "focus-bubble.png)";
-          tfBox(say, "left:0;width:99px;background:" + bubbleUrl + " 0 0 / 197px 200px");
-          tfBox(say, "left:98px;width:253px;background:" + bubbleUrl + " " + (-98 * 253) + "px 0 / " + (197 * 253) + "px 200px");
-          tfBox(say, "left:350px;width:100px;background:" + bubbleUrl + " -97px 0 / 197px 200px");
+          var sayW = 482.6, sayH = 218.5, midW = sayW - 98 - 100 + 1;
+          tfBox(say, "left:0;width:99px;background:" + bubbleUrl + " 0 0 / 197px " + sayH + "px");
+          tfBox(say, "left:98px;width:" + midW + "px;background:" + bubbleUrl + " " + (-98 * midW) + "px 0 / " + (197 * midW) + "px " + sayH + "px");
+          tfBox(say, "left:" + (sayW - 100) + "px;width:100px;background:" + bubbleUrl + " -97px 0 / 197px " + sayH + "px");
           var sayTxt = tfBox(block, "", "tf-saytxt");
 
           var m = { spec: spec, box: box, screen: screen, info: info, spots: spots, raf: 0, last: null,
-            s: { mode: "idle", alpha: 0, from: 0, elapsed: 0, fadeSec: 0, cur: null } };
+            s: { mode: "idle", alpha: 0, from: 0, elapsed: 0, fadeSec: 0, cur: null, pending: null, progress: 0, startExpand: 0 }, off: null, img: null, lastKey: "" };
 
           /* 표시 배율 - 프레임 / 화면 transform / 딤 캔버스 해상도가 같이 바뀐다. 좌표는 전부 디자인 px 라 구멍 · 말풍선 값은 그대로다 */
           function setK(nk) {
@@ -2346,6 +2372,7 @@
             frame.style.height = Math.round(TF_H * k) + "px";
             screen.style.transform = "scale(" + k + ")";
             cvs.width = Math.max(1, Math.round(W * k * dpr)); cvs.height = Math.max(1, Math.round(TF_H * k * dpr));
+            m.lastKey = "";
             cap.textContent = spec.label + " · x" + k.toFixed(2);
           }
           setK(k);
@@ -2376,24 +2403,56 @@
             }
             return null;
           }
+          /* 수렴 시작 반경 - 구멍 기준 화면 네 모서리 거리의 최댓값(12-15 computeMaxCornerDistance) + 여유. 시작할 때 한 번 정해 고정한다.
+             startRadius > 0 이면 그 값(구멍 가장자리에서 N px)을 그대로 쓴다 */
+          function convStartExpand(hole) {
+            if (p.startRadius > 0) return p.startRadius;
+            var far = 0;
+            [[0, 0], [W, 0], [0, TF_H], [W, TF_H]].forEach(function (c) {
+              far = Math.max(far, tfSdRoundedBox(c[0] - hole.cx, c[1] - hole.cy, hole.w / 2, hole.h / 2, hole.r));
+            });
+            return Math.max(100, far) + p.expandMargin;
+          }
           function startRise(spot, from) {
             var s = m.s;
+            s.pending = null;
+            if (conv) {
+              var hole = holeOf(spot);
+              s.cur = spot; s.mode = "converge"; s.elapsed = 0; s.progress = 0;
+              s.startExpand = hole ? convStartExpand(hole) : (p.startRadius > 0 ? p.startRadius : 100 + p.expandMargin);
+              wake();
+              return;
+            }
             s.cur = spot; s.mode = "rise"; s.from = from; s.elapsed = 0;
             wake();
           }
           function startFade() {
             var s = m.s;
+            s.pending = null;
+            if (conv) {                                           /* 12-15 stop() 은 페이드 없이 즉시 끈다 */
+              s.mode = "idle"; s.alpha = 0; s.progress = 0; s.cur = null; render();
+              return;
+            }
             if (s.alpha <= 0.001) { s.mode = "idle"; s.alpha = 0; s.cur = null; render(); return; }
             s.mode = "fade"; s.from = s.alpha; s.fadeSec = s.alpha * p.dimOutPerAlpha; s.elapsed = 0;
             wake();
           }
           function step(dt) {
             var s = m.s, f = Math.min(dt, 0.05);                  /* TutorialFocusDim.step: 프레임당 0.05s 상한 */
-            if (s.mode === "fade") {
+            if (s.mode === "converge") {
+              s.elapsed += f;
+              s.progress = Math.min(1, s.elapsed / Math.max(0.0001, p.convergeSec));
+              if (s.progress >= 1) s.mode = "hold";
+            } else if (conv && s.mode === "hold") s.progress = 1;
+            else if (s.mode === "fade") {
               s.elapsed += f;
               var left = s.fadeSec > 0 ? Math.max(0, 1 - s.elapsed / s.fadeSec) : 0;
               s.alpha = s.from * left;
-              if (left <= 0) { s.mode = "idle"; s.alpha = 0; s.cur = null; }
+              if (left <= 0) {
+                var nx = s.pending;                               /* 다른 핫스팟을 눌러 걷힌 경우 - 걷힘이 끝나는 순간 idle 을 거치지 않고 새 핫스팟에서 오름 */
+                s.mode = "idle"; s.alpha = 0; s.cur = null;
+                if (nx) { s.cur = nx; s.mode = "rise"; s.from = 0; s.elapsed = 0; s.pending = null; }   /* 루프가 이미 돌고 있어 wake 는 부르지 않는다 */
+              }
             } else if (s.mode === "rise") {
               s.elapsed += f;
               var t = Math.min(1, s.elapsed / Math.max(0.0001, p.dimInSec));
@@ -2401,11 +2460,68 @@
               if (t >= 1) s.mode = "hold";
             } else if (s.mode === "hold") s.alpha = p.dimAlpha;
           }
-          function render() {
-            var s = m.s, alpha = s.alpha, hole = s.cur ? holeOf(s.cur) : null;
+          /* 수렴 식(12-15 셰이더) - 지금 진행도의 반경 / 페더 / 딤 세기. 안착(progress 1)이면 반경 0 · 페더 featherEnd · 세기 1 */
+          function convState(s) {
+            if (s.mode === "idle") return { progress: 0, expand: 0, feather: 0, intensity: 0, alpha: 0 };
+            var pr = s.mode === "hold" ? 1 : s.progress;
+            var eased = 1 - Math.pow(1 - pr, p.easePower);
+            var fadeU = Math.min(1, pr / Math.max(0.0001, p.rampRatio));
+            var intensity = fadeU * fadeU * (3 - 2 * fadeU);
+            return { progress: pr, expand: s.startExpand * (1 - eased), feather: p.featherStart + (p.featherEnd - p.featherStart) * eased,
+              intensity: intensity, alpha: p.dimAlpha * intensity };
+          }
+          /* 딤 캔버스를 픽셀 단위로 채운다(검정 + 알파만). 수렴 중에는 매 프레임 절반 해상도로 계산해 늘려 그리고, 안착 상태는 위치 / 배율 / 값이 바뀔 때만 전체 해상도로 다시 계산한다 */
+          function drawConverge(hole, cp) {
+            var s = m.s;
+            if (s.mode === "idle" || !hole) {
+              ctx.setTransform(1, 0, 0, 1, 0, 0);
+              ctx.clearRect(0, 0, cvs.width, cvs.height);
+              m.lastKey = "";
+              return;
+            }
+            var settled = s.mode === "hold", res = settled ? 1 : 0.5;
+            var cw = Math.max(1, Math.round(cvs.width * res)), ch = Math.max(1, Math.round(cvs.height * res));
+            var key = settled ? [cvs.width, cvs.height, hole.cx, hole.cy, hole.w, hole.h, hole.r, p.dimAlpha, p.featherEnd].join(",") : "";
+            if (settled && key === m.lastKey) return;
+            m.lastKey = key;
+            if (!m.off || m.off.width !== cw || m.off.height !== ch) {
+              m.off = document.createElement("canvas");
+              m.off.width = cw; m.off.height = ch;
+              m.offCtx = m.off.getContext("2d");
+              m.img = m.offCtx.createImageData(cw, ch);          /* rgb 는 0 으로 남고 알파만 쓴다 */
+            }
+            var d = m.img.data, sx = W / cw, sy = TF_H / ch, r = hole.r;
+            var kx = Math.max(hole.w / 2 - r, 0), ky = Math.max(hole.h / 2 - r, 0);
+            var e0 = cp.expand, e1 = e0 + Math.max(cp.feather, 1), span = e1 - e0;
+            var amp = p.dimAlpha * cp.intensity * 255;
+            var qxs = new Float32Array(cw), x, y;
+            for (x = 0; x < cw; x++) qxs[x] = Math.abs((x + 0.5) * sx - hole.cx) - kx;
+            for (y = 0; y < ch; y++) {
+              var qy = Math.abs((y + 0.5) * sy - hole.cy) - ky, ay = qy > 0 ? qy : 0, row = y * cw * 4 + 3;
+              for (x = 0; x < cw; x++, row += 4) {
+                var qx = qxs[x], ax = qx > 0 ? qx : 0;
+                if ((ax > ay ? ax : ay) - r >= e1) { d[row] = amp; continue; }       /* 구멍에서 충분히 멀면 마스크 1 */
+                var dist = Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(qx, qy), 0) - r;
+                var t = (dist - e0) / span;
+                t = t < 0 ? 0 : t > 1 ? 1 : t;
+                d[row] = amp * t * t * (3 - 2 * t);
+              }
+            }
+            m.offCtx.putImageData(m.img, 0, 0);
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, cvs.width, cvs.height);
-            if (alpha > 0) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(m.off, 0, 0, cw, ch, 0, 0, cvs.width, cvs.height);
+          }
+          function render() {
+            var s = m.s, alpha = s.alpha, hole = s.cur ? holeOf(s.cur) : null;
+            var cp = conv ? convState(s) : null;
+            if (conv) { alpha = s.alpha = cp.alpha; drawConverge(hole, cp); }
+            else {
+              ctx.setTransform(1, 0, 0, 1, 0, 0);
+              ctx.clearRect(0, 0, cvs.width, cvs.height);
+            }
+            if (!conv && alpha > 0) {
               ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
               ctx.fillStyle = "rgba(0,0,0," + alpha + ")";
               ctx.fillRect(0, 0, W, TF_H);
@@ -2420,12 +2536,14 @@
               }
             }
             /* 걷히는 동안은 딤만 남는다 - 말풍선 / 포피는 걷힘이 시작되면 숨는다(IngameTutorialDirector fading) */
-            var showBlock = (s.mode === "rise" || s.mode === "hold") && hole;
+            /* 수렴 판은 딤이 안착한 뒤(progress 1)에 블록이 뜬다 - 수렴 중에는 숨는다. 말풍선 간격은 U4 값을 읽는다(없으면 40) */
+            var showBlock = (conv ? s.mode === "hold" : (s.mode === "rise" || s.mode === "hold")) && hole;
+            var gap = conv ? (V.tutfocus && V.tutfocus.bubbleGap != null ? V.tutfocus.bubbleGap : 40) : p.bubbleGap;
             block.style.display = showBlock ? "block" : "none";
             if (showBlock) {
-              var pl = tfPlace(W, { cx: hole.cx - W / 2, cy: TF_H / 2 - hole.cy, w: hole.w, h: hole.h }, p.bubbleGap);
-              block.style.left = (W / 2 + pl.x - TF_BLOCK_W / 2) + "px";
-              block.style.top = (TF_H / 2 - pl.y - TF_BLOCK_H / 2) + "px";
+              var pl = tfPlace(W, { cx: hole.cx - W / 2, cy: TF_H / 2 - hole.cy, w: hole.w, h: hole.h }, gap);
+              block.style.left = (W / 2 + pl.x - TF_NODE_W / 2) + "px";
+              block.style.top = (TF_H / 2 - pl.y - TF_NODE_H / 2) + "px";
               sayTxt.textContent = s.cur.say;
               m.side = pl.side;
             }
@@ -2435,11 +2553,13 @@
               if (!h) return;
               sp.outline.style.cssText = "left:" + (h.cx - h.w / 2) + "px;top:" + (h.cy - h.h / 2) + "px;width:" + h.w + "px;height:" + h.h + "px;border-radius:" + h.r + "px";
             });
-            var label = { idle: "idle", rise: "오름", hold: "포커스", fade: "걷힘" }[s.mode];
+            var label = { idle: "idle", rise: "오름", hold: "포커스", fade: "걷힘", converge: "수렴" }[s.mode];
+            if (conv && s.mode !== "idle") label += " p=" + cp.progress.toFixed(2) + " · 페더 " + Math.round(cp.feather) + "px · 반경 " + Math.round(cp.expand) + "px";
             info.textContent = label + " · 알파 " + alpha.toFixed(2) + (s.cur ? " · " + s.cur.id : "") + (showBlock ? " · " + m.side : "");
             box.setAttribute("data-state", s.mode);
             box.setAttribute("data-alpha", alpha.toFixed(3));
             box.setAttribute("data-spot", s.cur ? s.cur.id : "");
+            if (conv) box.setAttribute("data-progress", cp.progress.toFixed(3));
             if (owner.sync) owner.sync(m);
           }
           function loop(ts) {
@@ -2448,31 +2568,37 @@
             m.last = ts;
             step(dt);
             render();
-            if (m.s.mode !== "idle") m.raf = requestAnimationFrame(loop);
+            if (m.s.mode !== "idle" && !(conv && m.s.mode === "hold")) m.raf = requestAnimationFrame(loop);   /* 수렴 판은 안착하면 루프를 멈춘다 */
             else m.last = null;
           }
           function wake() { if (!m.raf) { m.last = null; m.raf = requestAnimationFrame(loop); } }
 
-          /* 클릭 규칙: idle 에서 핫스팟 = 포커스 / 켜 있을 때 다른 핫스팟 = 알파 그대로 구멍만 이동 / 같은 핫스팟 · 빈 곳 = 그 알파에서 걷힘 /
-             걷힘 중 핫스팟 = 그 알파에서 다시 오름(빈 곳은 무시) */
+          /* 클릭 규칙: idle 에서 핫스팟 = 포커스 / 켜 있을 때 다른 핫스팟 = 끄고 새 핫스팟에서 다시 켠다(U4 = 걷힘이 끝나면 오름, U5 = 즉시 끄고 수렴 처음부터) /
+             같은 핫스팟 · 빈 곳 = 그 알파에서 걷힘(U5 = 즉시 idle) / 걷힘 중 핫스팟 = 그 알파에서 다시 오름(대기 중이던 핫스팟은 버린다 · 빈 곳은 무시) */
           function pressHit(hit) {
             var s = m.s;
             if (s.mode === "idle") { if (hit) startRise(hit, 0); return; }
             if (s.mode === "fade") { if (hit) startRise(hit, s.alpha); return; }
-            if (hit && hit !== s.cur) { s.cur = hit; render(); return; }
+            if (hit && hit !== s.cur) {
+              if (conv) { startRise(hit, 0); render(); return; }   /* 알파 0 으로 즉시 끄고 새 구멍 기준으로 수렴을 처음부터 */
+              startFade();
+              if (m.s.mode === "idle") startRise(hit, 0); else m.s.pending = hit;
+              return;
+            }
             startFade();
           }
           function press(x, y) { pressHit(spotAt(x, y)); }
           m.press = press;
           m.pressHit = pressHit;               /* 선택 버튼도 목업 직접 클릭과 같은 이 함수로 들어온다 */
-          m.focus = function (spot) { var s = m.s; if (s.mode === "idle") startRise(spot, 0); else { s.cur = spot; render(); } };
+          m.focus = function (spot) { pressHit(spot); };       /* 시연 재생도 같은 규칙으로 다음 핫스팟으로 넘어간다 */
           m.fade = startFade;
           m.render = render;
           m.measure = measure;
           m.stop = function () {
             if (m.raf) cancelAnimationFrame(m.raf);
             m.raf = 0; m.last = null;
-            m.s = { mode: "idle", alpha: 0, from: 0, elapsed: 0, fadeSec: 0, cur: null };
+            m.s = { mode: "idle", alpha: 0, from: 0, elapsed: 0, fadeSec: 0, cur: null, pending: null, progress: 0, startExpand: 0 };
+            m.lastKey = "";
             render();
           };
           screen.addEventListener("click", function (e) {
@@ -2486,13 +2612,15 @@
         var TF_SPOT_LABELS = ["심부름", "향초 카드", "생성기", "코인", "인벤토리"];   /* 목업의 spots 순서와 같다 */
         var TF_ORIENT_KEY = "mfx.tf.orient";
 
-        DEMOS.tutfocus = function (host) {
-          var p = V.tutfocus;
+        /* U4(tutfocus / "dim")와 U5(tutconv / "converge")가 같이 쓰는 목업 데모 - 값은 V[sceneId] */
+        function tfDemo(host, sceneId, style, onTuned) {
+          var conv = style === "converge";
+          var p = V[sceneId];
           var st = { playing: false, userTook: false, wrap: host };
           var demo = { st: st };
           var root = elm("div", "tf-root");
           host.appendChild(root);
-          var mocks = TF_MOCKS.map(function (spec) { return tfBuildMock(spec, p, demo); });
+          var mocks = TF_MOCKS.map(function (spec) { return tfBuildMock(spec, p, demo, style); });
           var cur = null, era = 0;
 
           /* 세로 / 가로 토글 - 한 번에 하나만 보인다(선택은 localStorage 에 남긴다) */
@@ -2507,6 +2635,18 @@
             return bt;
           });
           bar.appendChild(seg);
+          /* 근접 수렴 프리셋(U5) - 값 표와 같은 값 적용기(applyValues)로 V 에 넣고, 카드가 넘겨 준 onTuned 가 표 입력칸 / 변경 표시 / 저장을 되맞춘다 */
+          if (conv) {
+            var presetBtn = elm("button", "mfx-btn");
+            presetBtn.type = "button";
+            presetBtn.textContent = "근접 수렴 프리셋";
+            presetBtn.title = "시작 반경 80 / 시작 페더 40 / 딤 오름 구간 0.05 - 구멍 주변에서만 수렴";
+            presetBtn.addEventListener("click", function () {
+              applyValues(sceneId, { startRadius: 80, featherStart: 40, rampRatio: 0.05 });
+              if (onTuned) onTuned(); else demo.tune();
+            });
+            bar.appendChild(presetBtn);
+          }
           /* 포커스 선택 버튼 - 핫스팟마다 하나. 누르면 목업을 직접 눌렀을 때와 같은 pressHit 로 들어간다 */
           var pick = elm("div", "tf-pick");
           var pickBtns = TF_SPOT_LABELS.map(function (label, i) {
@@ -2529,7 +2669,7 @@
           /* 렌더가 끝날 때마다 불린다 - 지금 포커스된 핫스팟의 버튼만 눌린 표시. 걷히는 중에는 모두 꺼진다 */
           demo.sync = function (m) {
             if (m !== cur) return;
-            var on = (m.s.mode === "rise" || m.s.mode === "hold") && m.s.cur ? m.s.cur.id : "";
+            var on = (m.s.mode === "rise" || m.s.mode === "hold" || m.s.mode === "converge") && m.s.cur ? m.s.cur.id : "";
             pickBtns.forEach(function (bt) { bt.setAttribute("aria-pressed", bt.getAttribute("data-spot") === on ? "true" : "false"); });
           };
 
@@ -2583,18 +2723,22 @@
               chain = chain.then(function (ok) {
                 if (!ok) return false;
                 m.focus(sp);
-                return wait(Math.max(1.4, p.dimInSec + 1), my);
+                return wait(Math.max(1.4, (conv ? p.convergeSec : p.dimInSec) + 1), my);
               });
             });
             return chain.then(function (ok) {
               if (!ok) return;
               m.fade();
-              return wait(Math.max(0.3, 0.6 * p.dimOutPerAlpha + 0.2), my);
+              return wait(conv ? 0.3 : Math.max(0.3, 0.6 * p.dimOutPerAlpha + 0.2), my);
             });
           };
-          demo.hint = "위 버튼이나 점선 자리를 눌러 포커스 · 켜 있을 때 같은 버튼 / 같은 자리나 빈 곳을 누르면 걷힘 · 다른 버튼 / 다른 점선 자리를 누르면 구멍만 옮겨 감. 딤 알파와 오름 / 걷힘 시간은 클라와 같고, 구멍 모서리 · 번짐 · 말풍선 위치는 근사입니다.";
+          demo.hint = conv
+            ? "시안 - 클라 HEAD(v7)는 단색 딤. 이 값은 클라와 연결돼 있지 않다(WEB_ONLY). 구멍 모양은 12-15 셰이더 식을 픽셀 단위로 계산한 것. 위 버튼이나 점선 자리를 눌러 수렴 시작 · 포커스 중 다른 곳을 누르면 끄고 다시 켠다(새 자리에서 수렴을 처음부터). 같은 자리나 빈 곳은 즉시 꺼짐."
+            : "위 버튼이나 점선 자리를 눌러 포커스 · 켜 있을 때 같은 버튼 / 같은 자리나 빈 곳을 누르면 걷힘 · 포커스 중 다른 곳을 누르면 끄고 다시 켠다(걷힘이 끝나면 새 자리에서 오름). 딤 알파와 오름 / 걷힘 시간은 클라와 같고, 구멍 모서리 · 번짐 · 말풍선 위치는 근사입니다.";
           return demo;
-        };
+        }
+        DEMOS.tutfocus = function (host) { return tfDemo(host, "tutfocus", "dim"); };
+        DEMOS.tutconv = function (host, onTuned) { return tfDemo(host, "tutconv", "converge", onTuned); };
 
 
         /* A1 · 클릭 --------------------------------------------------------- */
@@ -4252,6 +4396,9 @@
           { group: "tutorial", id: "tutfocus", no: "U4", title: "튜토리얼 — 포커스", state: "ok", label: "클라 연결",
             memo: "세로(720 x 1280)와 가로(2276 x 1280, 16:9) 화면을 토글로 하나씩 보며, 위 선택 버튼(심부름 / 향초 카드 / 생성기 / 코인 / 인벤토리)이나 점선 자리를 눌러 딤과 구멍을 확인합니다. 딤은 화면 전체를 덮고, 가로 화면의 게임 영역은 가운데 720 폭입니다. 알파 오름 · 걷힘 시간과 프레임 상한(0.05초)은 클라와 같고, 구멍 모서리 · 경계 번짐 · 말풍선 위치는 근사입니다.",
             code: "TutorialFocusDim.ts · MERGE_FX.tutfocus\n딤 알파 = 오름 dimInSec 선형, 걷힘 = 그때 알파 x dimOutPerAlpha 선형\n구멍 모서리 = min(holeRadius, 반폭, 반높이), 크기 미지정 단계의 구멍 = 목표 + holePad x 2\nIngameTutorialDirector.ts · TutorialBubblePlacement.ts (bubbleGap)" },
+          { group: "tutorial", id: "tutconv", no: "U5", title: "튜토리얼 — 수렴 포커스 (시안)", state: "part", label: "클라 미연결 (12-15 시안)",
+            memo: "U4 와 같은 목업(세로 720 x 1280 / 가로 2276 x 1280, 선택 버튼 5개)에서 딤이 구멍 쪽으로 모이는 수렴 연출을 봅니다. 포커스 중 다른 곳을 누르면 끄고 다시 켭니다(딤을 즉시 끄고 새 자리에서 수렴을 처음부터 하며, 말풍선은 수렴이 끝나면 뜹니다). 같은 자리나 빈 곳을 누르면 페이드 없이 즉시 꺼집니다(12-15 stop 과 같음). 수렴이 끝난 뒤에 말풍선 / 포피가 뜹니다. 말풍선 간격은 U4 값을 읽습니다. 손가락은 표시하지 않습니다.",
+            code: "시안 - 12-15 4b2db7c07 TutorialFocusDim.ts + tutorial-focus-dim.effect 의 식을 옮김. 클라 HEAD(v7, ef894daad)는 단색 딤이다.\n이 값은 클라와 연결돼 있지 않다(WEB_ONLY) - MERGE_FX / params.js / mfx-sync 대상 아님\nprogress = min(1, elapsed / convergeSec), eased = 1 - (1 - progress)^easePower\nexpand = startExpand x (1 - eased), feather = lerp(featherStart, featherEnd, eased)\nintensity = smoothstep(min(1, progress / rampRatio)), mask = smoothstep(expand, expand + feather, sdRoundedBox)\n딤 알파 = dimAlpha x mask x intensity" },
           { group: "transition", id: "curtain", no: "T1", title: "화면 전환 커튼", state: "ok", label: "클라 구현", isNew: true, added: "2026-11-09",
             memo: "시작·종료 위치는 값이 아니라 화면 높이(H)다 — 월페이퍼 아랫변이 화면 윗변에 닿는 자리에서 내려오고(내려옴) 그 자리까지 올라간다(걷힘). 그래서 어떤 해상도든 화면 밖에서 시작해 화면 밖에서 끝난다. 안착 높이는 화면 아래변 기준이라 해상도와 무관하다. 월페이퍼가 아랫변 위로 2000px 이라 안착 뒤 덮는 높이는 1920 까지다 — 그보다 긴 화면은 윗변이 빈다. 무대 위 버튼으로 두 화면 높이를 견준다. 무대의 머문 시간(0.6초)은 무대 전용이다 — 클라는 도착 화면이 걷을 때까지(최소 0.3초, 상한 5초) 닫아 둔다(TransitionCurtain.ts).",
             dropped: "옛 클립(Popup_Wallpaper_show/hide)의 불투명도 페이드와 1360 · 1600 절대 높이 — 시작·종료가 화면 밖이라 페이드는 보이지 않고, 절대 높이는 긴 화면에서 월페이퍼가 화면 안에서 시작·끝나는 원인이라 화면 높이 기준으로 바꿨다(2026-11-09). 이징은 클립 곡선(베지어)과 가장 가까운 cubicIn 이다.",
