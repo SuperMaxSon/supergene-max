@@ -1553,6 +1553,7 @@
           g1: [
             { k:"laps",       label:"바퀴 수",       v:1,    min:1,   max:5,  step:1,    unit:"바퀴",                                         cfg:"GARDEN_SPIN_LAPS",         note:"착지 칸까지 더 가는 칸은 따로 - 이동 칸 = 12 x 바퀴 + 착지 위치" },
             { k:"totalSec",   label:"도는 시간",     v:1.8,  min:0.5, max:6,  step:0.1,  unit:"s", easeK:"spinEase", ease:"quadOut", cfg:"GARDEN_SPIN_SEC",          note:"첫 칸 점등부터 착지 칸 점등까지(착지가 어디든 같은 시간)" },
+            { k:"easeCells", label:"감속 칸 수",   v:6,    min:1,   max:24, step:1,    unit:"칸",                                         cfg:"GARDEN_EASE_CELLS",        note:"끝에서 이 칸 수만큼만 이징으로 감속하고 그 앞은 일정한 속도(선형)로 간다. 큰 값이면 전 구간이 이징(이동 칸 수 이상이면 전부). 선형 속도는 이징이 시작될 때 속도와 맞춘다(이징이 느리게 시작하는 종류는 평균 속도)" },
             { k:"holdSec",    label:"착지 뒤 정지",  v:0.35, min:0,   max:2,  step:0.05, unit:"s",                                          cfg:"GARDEN_LANDED_HOLD_SEC",   note:"멈춘 칸을 보여 주는 시간(보상 공개 팝업 전)" },
             { k:"pulseScale", label:"칸 펄스 크기",  v:1.1,  min:1,   max:1.5,step:0.01, unit:"x",                                          cfg:"GARDEN_STEP_PULSE_SCALE",  note:"불이 들어올 때 그 칸이 커지는 정도" },
             { k:"pulseSec",   label:"칸 펄스 시간",  v:0.06, min:0.01,max:0.3,step:0.01, unit:"s",                                          cfg:"GARDEN_STEP_PULSE_SEC",    note:"커지는 시간 = 돌아오는 시간(각각)" },
@@ -3343,11 +3344,20 @@
             reset();
             var mine = era, landPos = LANDS[lap++ % LANDS.length], laps = Math.round(P.laps);
             var steps = 12 * laps + landPos + 1, T = P.totalSec, cur = 0, stamps = [];
+            /* 앞은 선형(일정 속도), 끝 감속 칸 수만큼만 이징. 선형 속도 = 이징 시작 속도(기울기)로 이어 붙여 속도가 튀지 않게 한다. */
+            var cells = steps - 1, N = Math.max(1, Math.min(Math.round(P.easeCells), cells)), L = cells - N, easeFn = EASE[P.spinEase] || EASE.linear;
+            var slope0 = easeFn(0.001) / 0.001; if (!(slope0 > 0.05)) slope0 = 1;
+            var Te = L > 0 ? T / (1 + L / (slope0 * N)) : T, Tl = T - Te;
+            function spinPos(t) {                                      // t 초 시점의 불빛 위치(칸 단위, 0 ~ 이동 칸 수 - 1)
+              if (L <= 0) return cells * easeFn(Math.min(1, t / T));
+              if (t < Tl) return L * t / Tl;
+              return L + N * easeFn(Math.min(1, (t - Tl) / Te));
+            }
             return wait(HOLD_SEC).then(function () {
               if (mine !== era) return null;
-              return tw(T, P.spinEase, function (e, r) {
+              return tw(T, "linear", function (_, r) {
                 if (mine !== era) return;
-                var k = Math.max(1, Math.min(steps, Math.floor((steps - 1) * e + 1e-9) + 1));
+                var k = Math.max(1, Math.min(steps, Math.floor(spinPos(r * T) + 1e-9) + 1));
                 if (k === cur) return;
                 if (cur > 0) { var prev = tiles[RING[(cur - 1) % 12]]; fxBegin(prev); setLit(prev, false); }
                 cur = k;
@@ -4501,20 +4511,25 @@
 "}).start();" },
 
           { group: "action", id: "g1", no: "G1", title: "Garden Party 슬롯 돌기", state: "part", label: "임시값 · 기획 규격 대기", isNew: true, added: "2026-12-15",
-            memo: "결제(또는 무료 1판) 뒤 12칸 링의 불빛이 한 칸씩 돌다가 서버가 정한 칸에 멈춘다. 불은 한 번에 한 칸만 켜지고(이전 칸은 꺼진다) 켜진 칸은 pulseSec 동안 pulseScale 까지 커졌다 돌아온다. 이동 칸 수 = 12 x 바퀴 수 + 착지 위치 + 1, 도는 시간은 첫 칸 점등에서 착지 칸 점등까지이고 칸 간격은 이징이 정한다(출발이 빠르고 끝이 느린 이징이면 슬롯처럼 감속). 멈춘 칸을 holdSec 보여 준 뒤 보상 공개 팝업으로 넘어간다. 클라 현재 구현은 칸 간격 0.05s 에서 0.40s 로 t^4 로 늘리는 방식이라(2026-12-18 끝에서 확 멈추는 느낌을 줄이려 0.22s t^2 에서 바꿨다) 착지 칸 점등까지 착지 위치에 따라 1.3~2.6초가 걸린다(바퀴 수 1 고정). 이 카드는 총 시간을 고정하고 이징으로 감속을 정하는 형태로 바꿔 본 제안이고(웹을 먼저 고쳐 보는 단계이고 클라는 요청할 때 맞춘다), 기본값은 시간과 바퀴 수를 클라 평균(착지 칸 점등까지 약 1.8초 · 1바퀴)에 맞추고, 이징(quadOut)은 감속이 읽히는 출발점으로 골랐다(클라보다 마지막 칸 간격이 길다 - 무대 아래 표시가 첫 칸과 마지막 칸 간격을 보여 준다).",
+            memo: "결제(또는 무료 1판) 뒤 12칸 링의 불빛이 한 칸씩 돌다가 서버가 정한 칸에 멈춘다. 불은 한 번에 한 칸만 켜지고(이전 칸은 꺼진다) 켜진 칸은 pulseSec 동안 pulseScale 까지 커졌다 돌아온다. 이동 칸 수 = 12 x 바퀴 수 + 착지 위치 + 1, 도는 시간은 첫 칸 점등에서 착지 칸 점등까지이고 칸 간격은 이징이 정한다(출발이 빠르고 끝이 느린 이징이면 슬롯처럼 감속). 멈춘 칸을 holdSec 보여 준 뒤 보상 공개 팝업으로 넘어간다. 클라 현재 구현은 칸 간격 0.05s 에서 0.40s 로 t^4 로 늘리는 방식이라(2026-12-18 끝에서 확 멈추는 느낌을 줄이려 0.22s t^2 에서 바꿨다) 착지 칸 점등까지 착지 위치에 따라 1.3~2.6초가 걸린다(바퀴 수 1 고정). 이 카드는 총 시간을 고정하고 이징으로 감속을 정하는 형태로 바꿔 본 제안이고(웹을 먼저 고쳐 보는 단계이고 클라는 요청할 때 맞춘다), 기본값은 시간과 바퀴 수를 클라 평균(착지 칸 점등까지 약 1.8초 · 1바퀴)에 맞추고, 이징(quadOut)은 감속이 읽히는 출발점으로 골랐다. 감속 칸 수를 주면 끝 N칸만 이징이고 그 앞은 일정한 속도로 간다(선형 속도는 이징 시작 속도와 맞춘다)(클라보다 마지막 칸 간격이 길다 - 무대 아래 표시가 첫 칸과 마지막 칸 간격을 보여 준다).",
             dropped: "기획 규격 없음 - 개발 기획서에 시간 · 바퀴 수 · 감속 규격이 없다(예시 영상 필요로 보류). 칸 그림은 더미 도형이고 불빛 색 · 칸 배치는 클라 PopupGardenParty 값을 쓴다. 이 값은 클라 MERGE_FX 에 연결돼 있지 않아 mfx-sync 대상이 아니다(WEB_ONLY).",
             why: "슬롯 연출은 <b>얼마나 오래, 몇 바퀴, 어떻게 멈추는가</b>가 기다림의 긴장을 정합니다. 지금은 칸 간격만 정해 두고 총 시간이 착지 위치에 끌려다녀 1.3초에서 2.6초까지 흔들립니다. 총 시간을 고정하고 이징으로 감속을 주면 어느 칸에 서든 같은 호흡으로 멈춥니다.",
             code:
-"// PopupGardenParty.playSpin (제안 형태) - 칸 간격 대신 총 시간 + 이징으로 불빛 위치를 민다\n" +
+"// PopupGardenParty.playSpin (제안 형태) - 칸 간격 대신 총 시간 + 이징으로 불빛 위치를 민다. 앞은 선형, 끝 N칸만 이징\n" +
 "// 값은 지금 PopupGardenParty.ts 상단 상수이고 MERGE_FX 에는 없다(웹 전용 제안값).\n" +
-"const steps = RING_ORDER.length * GARDEN_SPIN_LAPS + ringPos + 1;\n" +
-"const pos = { v: 0 };\n" +
+"const cells = RING_ORDER.length * GARDEN_SPIN_LAPS + ringPos;          // 이동 칸 수 - 1\n" +
+"const n = Math.min(GARDEN_EASE_CELLS, cells);                            // 이징으로 가는 끝 칸 수\n" +
+"const lin = cells - n;                                                   // 선형으로 가는 앞 칸 수\n" +
+"const slope0 = Math.max(0.05, easeFn(0.001) / 0.001) || 1;              // 이징 시작 속도(칸 단위 비율)\n" +
+"const te = lin > 0 ? GARDEN_SPIN_SEC / (1 + lin / (slope0 * n)) : GARDEN_SPIN_SEC;   // 이징 구간 시간(선형 속도 = 이징 시작 속도)\n" +
+"const tl = GARDEN_SPIN_SEC - te;                                         // 선형 구간 시간\n" +
+"const posAt = (t: number) => lin <= 0 ? cells * easeFn(t / te) : t < tl ? lin * t / tl : lin + n * easeFn((t - tl) / te);\n" +
+"const clock = { t: 0 };\n" +
 "let lit = 0;\n" +
-"cc.tween(pos)\n" +
-"    .to(GARDEN_SPIN_SEC, { v: steps - 1 }, {\n" +
-"        easing: GARDEN_SPIN_EASING,\n" +
+"cc.tween(clock)\n" +
+"    .to(GARDEN_SPIN_SEC, { t: GARDEN_SPIN_SEC }, {\n" +
 "        onUpdate: () => {\n" +
-"            const k = Math.min(steps, Math.floor(pos.v + 1e-6) + 1);\n" +
+"            const k = Math.min(cells + 1, Math.floor(posAt(clock.t) + 1e-6) + 1);\n" +
 "            if (k === lit) return;\n" +
 "            lit = k;\n" +
 "            this.lightStep(RING_ORDER[(k - 1) % RING_ORDER.length]);    // 이전 칸 끄기 + 이 칸 켜기 + 펄스\n" +
