@@ -71,6 +71,19 @@ function locateParams(lines) {
   return { s, e, params };
 }
 
+// 실제 입력 판정에 쓰는 읽기 전용 값. Tuner PARAMS와 별도로 웹 시범과 동기화한다.
+function locateDecorateTiming(lines, clientText) {
+  return ['DECORATE_HOLD_SEC', 'DECORATE_GAUGE_DELAY_SEC'].flatMap(key => {
+    const webPattern = new RegExp('^(\\s*var ' + key + ' = )([0-9.]+);$');
+    const line = lines.findIndex(text => webPattern.test(text));
+    const fixed = new RegExp('^export const ' + key + ' = ([0-9.]+);$', 'm').exec(clientText);
+    if (line < 0 && !fixed) return [];
+    if (line < 0 || !fixed) throw new Error('fixed timing missing: ' + key);
+    const web = webPattern.exec(lines[line]);
+    return [{ line, prefix: web[1], field: 'v', scene: 'decorateTiming', key, web: Number(web[2]), client: Number(fixed[1]) }];
+  });
+}
+
 function webKeys(rows) {
   const ks = [];
   rows.forEach(r => {
@@ -177,12 +190,14 @@ function main() {
     else { console.error('unknown arg: ' + argv[i]); process.exit(2); }
   }
 
-  let client, text, loc, lines;
+  let client, clientText, text, loc, lines, timing;
   try {
-    client = parseClient(fs.readFileSync(clientPath, 'utf8'));
+    clientText = fs.readFileSync(clientPath, 'utf8');
+    client = parseClient(clientText);
     text = fs.readFileSync(html, 'utf8');
     lines = text.split('\n');
     loc = locateParams(lines);
+    timing = locateDecorateTiming(lines, clientText);
   } catch (e) {
     console.error('ERROR: ' + e.message);
     process.exit(2);
@@ -197,7 +212,7 @@ function main() {
 
   warnRanges(loc.params, client).forEach(w => console.log(w));
 
-  let diffs = compare(loc.params, client);
+  let diffs = compare(loc.params, client).concat(timing.filter(row => !same(row.field, row.web, row.client)));
   diffs.forEach(d => console.log(d.scene + '.' + d.key + ' web=' + fmtVal(d.field, d.web) + ' client=' + fmtVal(d.field, d.client)));
 
   if (check) {
@@ -206,12 +221,17 @@ function main() {
   }
 
   const r = rewrite(lines, loc, client);
+  timing.forEach(row => {
+    if (same(row.field, row.web, row.client)) return;
+    r.out[row.line] = row.prefix + fmtNum(row.client) + ';';
+    r.changed++;
+  });
   const newText = r.out.join('\n');
   if (newText !== text) fs.writeFileSync(html, newText);
   console.log('rows changed: ' + r.changed + (newText === text ? ' (file untouched)' : ' (written)'));
 
   const loc2 = locateParams(r.out);
-  diffs = compare(loc2.params, client);
+  diffs = compare(loc2.params, client).concat(locateDecorateTiming(r.out, clientText).filter(row => !same(row.field, row.web, row.client)));
   if (diffs.length) {
     console.error('ERROR: ' + diffs.length + ' differences remain after write');
     diffs.forEach(d => console.error('  ' + d.scene + '.' + d.key + ' web=' + fmtVal(d.field, d.web) + ' client=' + fmtVal(d.field, d.client)));
