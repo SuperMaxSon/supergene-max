@@ -1557,12 +1557,10 @@
             { k:"scaleSec",   label:"스케일 편도",   v:1.1,  min:0.2,  max:3,  step:0.01,unit:"s", easeK:"scaleEase",  ease:"sineInOut",cfg:"MERGE_BUBBLE_SCALE_SEC",         note:"둥둥 편도와 따로 정한다" },
           ],
           g1: [
-            { k:"spinMode",  label:"돌기 방식",    sv:"roulette", opts:[["roulette","룰렛 - 칸 간격이 배율로 벌어짐"],["ease","이징 - 총 시간 고정"]], cfg:"GARDEN_SPIN_MODE", note:"룰렛: 빠르게 돌다가 끝 N칸에서 칸마다 같은 배율로 느려진다(총 시간은 착지 위치마다 다름) / 이징: 총 시간을 고정하고 이징 곡선으로 민다" },
-            { k:"laps",       label:"바퀴 수",       v:1,    min:1,   max:5,  step:1,    unit:"바퀴",                                         cfg:"GARDEN_SPIN_LAPS",         note:"착지 칸까지 더 가는 칸은 따로 - 이동 칸 = 12 x 바퀴 + 착지 위치" },
-            { k:"totalSec",   label:"도는 시간",     v:1.8,  min:0.5, max:6,  step:0.1,  unit:"s", easeK:"spinEase", ease:"quadOut", cfg:"GARDEN_SPIN_SEC",          note:"이징 방식에서만 쓴다 - 첫 칸 점등부터 착지 칸 점등까지(착지가 어디든 같은 시간)" },
-            { k:"easeCells", label:"감속 칸 수",   v:8,    min:1,   max:24, step:1,    unit:"칸",                                         cfg:"GARDEN_EASE_CELLS",        note:"끝에서 이 칸 수만큼만 감속하고 그 앞은 일정한 속도로 간다. 룰렛: 간격이 벌어지는 칸 수 / 이징: 이징으로 가는 칸 수(선형 속도는 이징 시작 속도와 맞춘다). 이동 칸 수 이상이면 전 구간 감속" },
-            { k:"runSec",    label:"달릴 때 간격", v:0.06, min:0.02,max:0.3,step:0.01, unit:"s",                                          cfg:"GARDEN_ROULETTE_RUN_SEC",  note:"룰렛 방식에서만 쓴다 - 감속 전 칸 사이 간격" },
-            { k:"endSec",    label:"마지막 칸 간격",v:0.5, min:0.1, max:1.5,step:0.05, unit:"s",                                          cfg:"GARDEN_ROULETTE_END_SEC",  note:"룰렛 방식에서만 쓴다 - 착지 직전 칸 사이 간격. 감속 구간은 달릴 때 간격에서 이 값까지 칸마다 같은 배율로 벌어진다" },
+            { k:"laps",      label:"바퀴 수",       v:1,    min:1,   max:5,  step:1,    unit:"바퀴",                                         cfg:"GARDEN_SPIN_LAPS",         note:"이동 칸 수 = 12 x 바퀴 + 착지 위치 + 1 - 클 수록 달리는 구간이 길어진다" },
+            { k:"runSec",    label:"달릴 때 간격",  v:0.06, min:0.02,max:0.3,step:0.01, unit:"s",                                          cfg:"GARDEN_RUN_SEC",           note:"감속 전 칸 사이 간격(일정)" },
+            { k:"slowCells", label:"감속 칸 수",    v:8,    min:1,   max:24, step:1,    unit:"칸",                                         cfg:"GARDEN_SLOW_CELLS",        note:"착지 전 이 칸 수만큼 칸마다 같은 배율로 간격이 벌어진다. 이동 칸 수 이상이면 출발부터 감속" },
+            { k:"endSec",    label:"마지막 칸 간격", v:0.5,  min:0.1, max:1.5,step:0.05, unit:"s",                                          cfg:"GARDEN_END_SEC",           note:"착지 직전 칸 사이 간격 - 감속 구간은 달릴 때 간격에서 이 값까지 벌어진다" },
             { k:"holdSec",    label:"착지 뒤 정지",  v:0.35, min:0,   max:2,  step:0.05, unit:"s",                                          cfg:"GARDEN_LANDED_HOLD_SEC",   note:"멈춘 칸을 보여 주는 시간(보상 공개 팝업 전)" },
             { k:"pulseScale", label:"칸 펄스 크기",  v:1.1,  min:1,   max:1.5,step:0.01, unit:"x",                                          cfg:"GARDEN_STEP_PULSE_SCALE",  note:"불이 들어올 때 그 칸이 커지는 정도" },
             { k:"pulseSec",   label:"칸 펄스 시간",  v:0.06, min:0.01,max:0.3,step:0.01, unit:"s",                                          cfg:"GARDEN_STEP_PULSE_SEC",    note:"커지는 시간 = 돌아오는 시간(각각)" },
@@ -3314,7 +3312,7 @@
 
         /* G1 · Garden Party 슬롯 돌기 --------------------------------------- */
         // 클라 PopupGardenParty.playSpin 의 불빛 돌기 - 12칸 링을 RING_ORDER 순서로 한 칸씩 켠다(한 번에 한 칸). 칸 그림은 더미(도형).
-        // 클라 현재값은 칸 간격 0.05s -> 0.40s 를 t^4 로 늘리는 방식(2026-12-18 감속 강화, 전에는 0.22s t^2)이라 착지 칸 점등까지 착지 위치에 따라 1.3~2.6초가 걸린다. 이 카드는 "총 시간 고정 + 이징" 으로 바꿔 본 제안이다.
+        // 룰렛 방식 제안 - 일정한 간격으로 달리다가 끝 N칸에서 칸마다 같은 배율로 간격이 벌어진다. 클라 현재값(칸 간격 0.05s -> 0.40s 를 t^4 로 늘림, 2026-12-18)과 다르다. 클라는 요청할 때 맞춘다.
         DEMOS.g1 = function (host) {
           var st = makeStage(host, { cols: 4, rows: 4 }), P = V.g1, era = 0, lap = 0, tiles = [];
           var RING = [0, 1, 2, 3, 5, 7, 11, 10, 9, 8, 6, 4];         // 클라 RING_ORDER - 가장자리 한 바퀴(칸 번호는 읽는 순서 0~11)
@@ -3355,54 +3353,29 @@
           function play() {
             reset();
             var mine = era, landPos = LANDS[lap++ % LANDS.length], laps = Math.round(P.laps);
-            var steps = 12 * laps + landPos + 1, T = P.totalSec, cur = 0, stamps = [];
-            /* 앞은 선형(일정 속도), 끝 감속 칸 수만큼만 이징. 선형 속도 = 이징 시작 속도(기울기)로 이어 붙여 속도가 튀지 않게 한다. */
-            var cells = steps - 1, N = Math.max(1, Math.min(Math.round(P.easeCells), cells)), L = cells - N, easeFn = EASE[P.spinEase] || EASE.linear;
-            var slope0 = easeFn(0.001) / 0.001; if (!(slope0 > 0.05)) slope0 = 1;
-            var Te = L > 0 ? T / (1 + L / (slope0 * N)) : T, Tl = T - Te;
-            function spinPos(t) {                                      // t 초 시점의 불빛 위치(칸 단위, 0 ~ 이동 칸 수 - 1)
-              if (L <= 0) return cells * easeFn(Math.min(1, t / T));
-              if (t < Tl) return L * t / Tl;
-              return L + N * easeFn(Math.min(1, (t - Tl) / Te));
+            var steps = 12 * laps + landPos + 1, cells = steps - 1, N = Math.max(1, Math.min(Math.round(P.slowCells), cells)), L = cells - N;
+            var rr = Math.pow(P.endSec / P.runSec, 1 / N), T = 0, stamps = [];   // 앞 L칸은 일정 간격, 끝 N칸은 칸마다 같은 배율 rr 로 간격이 벌어진다
+            function lightTo(i) {
+              if (i > 0) { var prev = tiles[RING[(i - 1) % 12]]; fxBegin(prev); setLit(prev, false); }
+              var tile = tiles[RING[i % 12]];
+              setLit(tile, true);
+              stamps.push(T);
+              pulse(tile);
             }
-            function runRoulette() {                                   // 룰렛 - 앞 L칸은 일정 간격, 끝 N칸은 칸마다 같은 배율 rr 로 간격이 벌어진다
-              var rr = Math.pow(P.endSec / P.runSec, 1 / N);
-              T = 0;
-              function lightTo(i) {
-                if (i > 0) { var prev = tiles[RING[(i - 1) % 12]]; fxBegin(prev); setLit(prev, false); }
-                var tile = tiles[RING[i % 12]];
-                setLit(tile, true);
-                stamps.push(T);
-                pulse(tile);
-              }
-              function step(i) {
-                if (mine !== era) return null;
-                lightTo(i);
-                if (i >= cells) return null;
-                var d = i < L ? P.runSec : P.runSec * Math.pow(rr, i - L + 1);
-                T += d;
-                return wait(d).then(function () { return step(i + 1); });
-              }
-              return step(0);
+            function step(i) {
+              if (mine !== era) return null;
+              lightTo(i);
+              if (i >= cells) return null;
+              var d = i < L ? P.runSec : P.runSec * Math.pow(rr, i - L + 1);
+              T += d;
+              return wait(d).then(function () { return step(i + 1); });
             }
             return wait(HOLD_SEC).then(function () {
-              if (mine !== era) return null;
-              if (P.spinMode === "roulette") return runRoulette();
-              return tw(T, "linear", function (_, r) {
-                if (mine !== era) return;
-                var k = Math.max(1, Math.min(steps, Math.floor(spinPos(r * T) + 1e-9) + 1));
-                if (k === cur) return;
-                if (cur > 0) { var prev = tiles[RING[(cur - 1) % 12]]; fxBegin(prev); setLit(prev, false); }
-                cur = k;
-                var tile = tiles[RING[(k - 1) % 12]];
-                setLit(tile, true);
-                stamps.push(r * T);
-                pulse(tile);
-              });
+              return step(0);
             }).then(function () {
               if (mine !== era) return null;
               var n = stamps.length, first = n > 1 ? stamps[1] - stamps[0] : 0, last = n > 1 ? stamps[n - 1] - stamps[n - 2] : 0;
-              readout.innerHTML = "착지 " + (RING[landPos] + 1) + "번 칸 · " + steps + "칸 이동 · " + T.toFixed(1) + "초<br>칸 간격 첫 " +
+              readout.innerHTML = "착지 " + (RING[landPos] + 1) + "번 칸 · " + steps + "칸 이동 · " + T.toFixed(1) + "초 (착지 위치마다 다름)<br>칸 간격 첫 " +
                 Math.round(first * 1000) + "ms -> 마지막 " + Math.round(last * 1000) + "ms";
               return wait(P.holdSec);
             }).then(function () { return mine === era ? wait(0.6) : null; });
@@ -4544,40 +4517,20 @@
 "}).start();" },
 
           { group: "action", id: "g1", no: "G1", title: "Garden Party 슬롯 돌기", state: "part", label: "임시값 · 기획 규격 대기", isNew: true, added: "2026-12-15",
-            memo: "결제(또는 무료 1판) 뒤 12칸 링의 불빛이 한 칸씩 돌다가 서버가 정한 칸에 멈춘다. 불은 한 번에 한 칸만 켜지고(이전 칸은 꺼진다) 켜진 칸은 pulseSec 동안 pulseScale 까지 커졌다 돌아온다. 이동 칸 수 = 12 x 바퀴 수 + 착지 위치 + 1, 도는 시간은 첫 칸 점등에서 착지 칸 점등까지이고 칸 간격은 이징이 정한다(출발이 빠르고 끝이 느린 이징이면 슬롯처럼 감속). 멈춘 칸을 holdSec 보여 준 뒤 보상 공개 팝업으로 넘어간다. 클라 현재 구현은 칸 간격 0.05s 에서 0.40s 로 t^4 로 늘리는 방식이라(2026-12-18 끝에서 확 멈추는 느낌을 줄이려 0.22s t^2 에서 바꿨다) 착지 칸 점등까지 착지 위치에 따라 1.3~2.6초가 걸린다(바퀴 수 1 고정). 이 카드는 총 시간을 고정하고 이징으로 감속을 정하는 형태로 바꿔 본 제안이고(웹을 먼저 고쳐 보는 단계이고 클라는 요청할 때 맞춘다), 기본값은 시간과 바퀴 수를 클라 평균(착지 칸 점등까지 약 1.8초 · 1바퀴)에 맞추고, 이징(quadOut)은 감속이 읽히는 출발점으로 골랐다. 돌기 방식을 룰렛(기본)으로 두면 총 시간을 고정하지 않고, 일정한 간격(달릴 때 간격)으로 돌다가 끝 N칸에서 칸마다 같은 배율로 간격이 벌어져 마지막 칸 간격에 이른다 - 룰렛 바퀴가 마찰로 서서히 느려지는 모양이고 총 시간은 착지 위치에 따라 달라진다(이징 방식의 도는 시간은 안 쓴다). 감속 칸 수를 주면 끝 N칸만 이징이고 그 앞은 일정한 속도로 간다(선형 속도는 이징 시작 속도와 맞춘다)(클라보다 마지막 칸 간격이 길다 - 무대 아래 표시가 첫 칸과 마지막 칸 간격을 보여 준다).",
+            memo: "결제(또는 무료 1판) 뒤 12칸 링의 불빛이 한 칸씩 돌다가 서버가 정한 칸에 멈춘다. 불은 한 번에 한 칸만 켜지고(이전 칸은 꺼진다) 켜진 칸은 pulseSec 동안 pulseScale 까지 커졌다 돌아온다. 이동 칸 수 = 12 x 바퀴 수 + 착지 위치 + 1. 룰렛 방식 - 처음엔 일정한 간격(달릴 때 간격)으로 달리다가 착지 전 감속 칸 수만큼은 칸마다 같은 배율로 간격이 벌어져 마지막 칸 간격에 이른다(룰렛 바퀴가 마찰로 서서히 느려지는 모양). 총 시간은 고정이 아니라 착지 위치에 따라 달라진다. 멈춘 칸을 holdSec 보여 준 뒤 보상 공개 팝업으로 넘어간다. 클라 현재 구현은 칸 간격 0.05s 에서 0.40s 로 t^4 로 늘리는 방식이다(착지 칸 점등까지 1.3~2.6초, 2026-12-18 에 0.22s t^2 에서 바꿨다). 이 카드는 룰렛 방식으로 먼저 정해 보는 제안이고 클라는 요청할 때 맞춘다. 이징 곡선으로 미는 방식도 시험했으나 마지막 한 칸에서 간격이 갑자기 벌어져 \"툭 걸리는\" 느낌이라 뺐다.",
             dropped: "기획 규격 없음 - 개발 기획서에 시간 · 바퀴 수 · 감속 규격이 없다(예시 영상 필요로 보류). 칸 그림은 더미 도형이고 불빛 색 · 칸 배치는 클라 PopupGardenParty 값을 쓴다. 이 값은 클라 MERGE_FX 에 연결돼 있지 않아 mfx-sync 대상이 아니다(WEB_ONLY).",
-            why: "슬롯 연출은 <b>얼마나 오래, 몇 바퀴, 어떻게 멈추는가</b>가 기다림의 긴장을 정합니다. 지금은 칸 간격만 정해 두고 총 시간이 착지 위치에 끌려다녀 1.3초에서 2.6초까지 흔들립니다. 총 시간을 고정하고 이징으로 감속을 주면 어느 칸에 서든 같은 호흡으로 멈춥니다.",
+            why: "슬롯 연출은 <b>얼마나 달리고, 어떻게 멈추는가</b>가 기다림의 긴장을 정합니다. 룰렛은 <b>칸마다 간격이 같은 배율로 벌어지기</b> 때문에 느려지는 게 한 칸 한 칸 읽히고, 마지막 칸에서도 갑자기 걸리지 않고 스르륵 멈춥니다. 정해야 할 값은 달릴 때 간격 · 마지막 칸 간격 · 감속 칸 수 · 바퀴 수 · 착지 뒤 정지 다섯 가지입니다.",
             code:
-"// PopupGardenParty.playSpin (제안 형태) - 칸 간격 대신 총 시간 + 이징으로 불빛 위치를 민다. 앞은 선형, 끝 N칸만 이징\n" +
-"// 값은 지금 PopupGardenParty.ts 상단 상수이고 MERGE_FX 에는 없다(웹 전용 제안값).\n" +
+"// PopupGardenParty.playSpin (제안 형태) - 룰렛: 앞은 일정 간격, 끝 N칸은 칸마다 같은 배율로 간격이 벌어진다\n" +
+"// 값은 PopupGardenParty.ts 상단 상수이고 MERGE_FX 에는 없다(웹 전용 제안값).\n" +
 "const cells = RING_ORDER.length * GARDEN_SPIN_LAPS + ringPos;          // 이동 칸 수 - 1\n" +
-"const n = Math.min(GARDEN_EASE_CELLS, cells);                            // 이징으로 가는 끝 칸 수\n" +
-"const lin = cells - n;                                                   // 선형으로 가는 앞 칸 수\n" +
-"const slope0 = Math.max(0.05, easeFn(0.001) / 0.001) || 1;              // 이징 시작 속도(칸 단위 비율)\n" +
-"const te = lin > 0 ? GARDEN_SPIN_SEC / (1 + lin / (slope0 * n)) : GARDEN_SPIN_SEC;   // 이징 구간 시간(선형 속도 = 이징 시작 속도)\n" +
-"const tl = GARDEN_SPIN_SEC - te;                                         // 선형 구간 시간\n" +
-"const posAt = (t: number) => lin <= 0 ? cells * easeFn(t / te) : t < tl ? lin * t / tl : lin + n * easeFn((t - tl) / te);\n" +
-"const clock = { t: 0 };\n" +
-"let lit = 0;\n" +
-"cc.tween(clock)\n" +
-"    .to(GARDEN_SPIN_SEC, { t: GARDEN_SPIN_SEC }, {\n" +
-"        onUpdate: () => {\n" +
-"            const k = Math.min(cells + 1, Math.floor(posAt(clock.t) + 1e-6) + 1);\n" +
-"            if (k === lit) return;\n" +
-"            lit = k;\n" +
-"            this.lightStep(RING_ORDER[(k - 1) % RING_ORDER.length]);    // 이전 칸 끄기 + 이 칸 켜기 + 펄스\n" +
-"        },\n" +
-"    })\n" +
-"    .delay(GARDEN_LANDED_HOLD_SEC)\n" +
-"    .call(() => this.endRun())\n" +
-"    .start();\n" +
-"\n" +
-"// 룰렛 방식 - 칸 사이 기다림을 칸마다 계산한다(앞 lin 칸은 일정, 끝 n 칸은 같은 배율 rr 로 벌어진다)\n" +
-"const rr = Math.pow(GARDEN_ROULETTE_END_SEC / GARDEN_ROULETTE_RUN_SEC, 1 / n);\n" +
+"const slow = Math.min(GARDEN_SLOW_CELLS, cells);                         // 간격이 벌어지는 끝 칸 수\n" +
+"const run = cells - slow;                                                // 일정 간격으로 달리는 앞 칸 수\n" +
+"const ratio = Math.pow(GARDEN_END_SEC / GARDEN_RUN_SEC, 1 / slow);      // 칸마다 곱하는 배율\n" +
 "const tween = cc.tween(this.node);\n" +
 "for (let i = 0; i <= cells; i++) {\n" +
-"    tween.call(() => this.lightStep(RING_ORDER[i % RING_ORDER.length]));\n" +
-"    if (i < cells) tween.delay(i < lin ? GARDEN_ROULETTE_RUN_SEC : GARDEN_ROULETTE_RUN_SEC * Math.pow(rr, i - lin + 1));\n" +
+"    tween.call(() => this.lightStep(RING_ORDER[i % RING_ORDER.length]));   // 이전 칸 끄기 + 이 칸 켜기 + 펄스\n" +
+"    if (i < cells) tween.delay(i < run ? GARDEN_RUN_SEC : GARDEN_RUN_SEC * Math.pow(ratio, i - run + 1));\n" +
 "}\n" +
 "tween.delay(GARDEN_LANDED_HOLD_SEC).call(() => this.endRun()).start();" },
 
