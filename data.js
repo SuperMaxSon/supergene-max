@@ -42,7 +42,7 @@
 const SITE = {
   title: "Supergene 기획 허브",
   subtitle: "팀이 함께 보는 기획 · 수치 · 검증 문서 인덱스",
-  updated: "2026-12-23 14:27",
+  updated: "2026-12-23 16:20",
 };
 
 /* --------------------------------------------------------------------------
@@ -604,8 +604,8 @@ const SECTIONS = [
         url: "docs/merge-feedback-anim.html",
         project: "smg",
         status: "진행중",
-        version: "v5.15",
-        updated: "2026-12-23 14:18",
+        version: "v5.16",
+        updated: "2026-12-23 16:20",
         pinned: false,
         tags: ["연출", "도구"],
       },
