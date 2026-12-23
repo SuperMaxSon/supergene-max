@@ -42,7 +42,7 @@
 const SITE = {
   title: "Supergene 기획 허브",
   subtitle: "팀이 함께 보는 기획 · 수치 · 검증 문서 인덱스",
-  updated: "2026-12-23 14:18",
+  updated: "2026-12-23 14:27",
 };
 
 /* --------------------------------------------------------------------------
@@ -608,17 +608,6 @@ const SECTIONS = [
         updated: "2026-12-23 14:18",
         pinned: false,
         tags: ["연출", "도구"],
-      },
-      {
-        title: "가든 파티 도착 연출 튜너",
-        desc: "불빛이 당첨 칸에 도착한 뒤의 딜레이 3개를 게임 그림으로 보며 조절하고 값을 복사한다.",
-        url: "docs/garden-party-land-delay.html",
-        project: "smg",
-        status: "진행중",
-        version: "v1.0",
-        updated: "2026-12-23 14:12",
-        pinned: false,
-        tags: ["연출", "인터랙티브"],
       },
       {
         title: "머지 손맛 비교 연출집",
