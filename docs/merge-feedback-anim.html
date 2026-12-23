@@ -179,7 +179,7 @@
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
           <span class="tag">연출 23종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.13 · 2026-12-23 11:59</span>
+          <span class="tag" id="mfx-ver">v5.14 · 2026-12-23 12:09</span>
         </div>
       </div>
     </header>
@@ -1767,7 +1767,7 @@
         function handClip(clip, t) {
           return { ox: handKeys(clip.ox, t), oy: handKeys(clip.oy, t), sx: handKeys(clip.sx, t), sy: handKeys(clip.sy, t), a: handKeys(clip.a, t) };
         }
-        var HOLD_RING = { radius: 65, width: 4 };
+        var HOLD_RING = { radius: 65, width: 4, hideSec: 0.15 };
 
         /* 꾸미기 롱클릭 하이라이트 - 클라 DecorateHoldHighlight.ts + deco-highlight.effect 의 상수 */
         var HOLD_HL = { outlinePx: 2, directions: 12, opacity: 235 / 255, turnsPerSec: 0.6, pastel: 0.6, whiten: 0.3 };
@@ -1815,8 +1815,9 @@
             return true;
           }
           function paint(sec) {
-            var x = cv.width / 2, y = cv.height / 2, g = c.createConicGradient(-2 * Math.PI * HOLD_HL.turnsPerSec * sec, x, y);
-            for (var i = 0; i <= 6; i++) g.addColorStop(i / 6, "hsl(" + (360 - i * 60) + ",100%," + (50 + 50 * HOLD_HL.pastel) + "%)");
+            var x = cv.width / 2, y = cv.height / 2, g = "#fff";                                  // 원뿔 그라데이션이 없는 옛 브라우저는 흰 외곽선
+            if (c.createConicGradient) g = c.createConicGradient(-2 * Math.PI * HOLD_HL.turnsPerSec * sec, x, y);
+            for (var i = 0; g !== "#fff" && i <= 6; i++) g.addColorStop(i / 6, "hsl(" + (360 - i * 60) + ",100%," + (50 + 50 * HOLD_HL.pastel) + "%)");
             c.globalCompositeOperation = "source-over";
             c.clearRect(0, 0, cv.width, cv.height);
             c.drawImage(ring, 0, 0);
@@ -1840,7 +1841,7 @@
           var a = st.cellPos(drag ? 3 : 4), b = st.cellPos(drag ? 4 : 5);
           st.board.style.touchAction = "none";
           var hand, startItem, endItem, outcome, status;
-          var livePointer = null, holdToken = 0, take = null, liveSize = 1, flat = false, glow = null, kindBtns = [];
+          var livePointer = null, holdToken = 0, take = null, liveSize = 1, liveFill = -1, flat = false, glow = null, kindBtns = [];
           var finishPlay = null;
           var overlay = document.createElement("canvas");
           overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
@@ -2051,18 +2052,21 @@
             return 1 + (f.holdScale - 1) * (f.holdScaleDelaySec > 0 ? EASE.backOut(ratio) : ratio);
           }
 
-          /* 다 채우기 전에 손을 떼거나 벗어남 - 게이지는 걷고 크기는 holdScaleOutSec 동안 1 로 돌아온다(DecorateChangeFlow.cancelHold) */
+          /* 다 채우기 전에 손을 떼거나 벗어남 - 게이지는 채움을 멈춘 채 0.15초 동안 0.8배로 줄며 사라지고(DecorateChangeGauge.hideSmooth), 크기는 holdScaleOutSec 동안 1 로 돌아온다 */
           function releaseLiveHold() {
-            var from = liveSize;
+            var from = liveSize, ratio = liveFill;
             layers();
             liveSize = 1;
-            if (from === 1) return;
+            liveFill = -1;
+            if (from === 1 && ratio < 0) return;
             var mine = holdToken, item = startItem, started = performance.now();
             function back(now) {
               if (holdToken !== mine) return;
               var u = tutorialRatio((now - started) / 1000, V.tuthold.holdScaleOutSec), size = from + (1 - from) * u;
               item.set({ sx: size, sy: size });
-              if (u < 1) requestAnimationFrame(back);
+              var gone = ratio < 0 ? 1 : tutorialRatio((now - started) / 1000, HOLD_RING.hideSec);
+              if (gone < 1) draw(a, HOLD_RING.radius * (1 - 0.2 * gone), HOLD_RING.width, ratio, 1 - gone, true); else draw();
+              if (u < 1 || gone < 1) requestAnimationFrame(back);
             }
             item.set({ sx: from, sy: from });
             requestAnimationFrame(back);
@@ -2132,6 +2136,7 @@
 
             var mine = ++holdToken, started = performance.now();
             liveSize = 1;
+            liveFill = -1;
             startItem.set({ sx: 1, sy: 1 });
             function fill(now) {
               if (holdToken !== mine) return;
@@ -2139,6 +2144,7 @@
               var ratio = tutorialRatio(elapsed - DECORATE_GAUGE_DELAY_SEC, DECORATE_HOLD_SEC - DECORATE_GAUGE_DELAY_SEC);
               draw(a, HOLD_RING.radius, HOLD_RING.width, ratio, elapsed >= DECORATE_GAUGE_DELAY_SEC ? 1 : 0, true);
               var done = elapsed >= DECORATE_HOLD_SEC;
+              liveFill = done || elapsed < DECORATE_GAUGE_DELAY_SEC ? -1 : ratio;
               glow.set(done ? -1 : elapsed - V.tuthold.holdScaleDelaySec, now / 1000);          // 떼거나 다 채우면 바로 꺼진다
               liveSize = done || flat ? 1 : holdSize(elapsed, V.tuthold);      // 다 채우면 클라처럼 트윈 없이 바로 1
               startItem.set({ sx: liveSize, sy: liveSize });
@@ -2692,16 +2698,19 @@
             if (stacked) kk = Math.min(land ? 0.4 : 0.45, (cw - 40) / cur.spec.w);
             else if (land) kk = Math.max(0.16, Math.min(0.34, (cw - 840) / cur.spec.w));      /* 표 열에 840 은 남긴다 */
             else kk = wide ? 0.5 : 0.45;
-            if (cur.spec.h > TF_H) {
-              kk *= 0.88;
-              /* 긴 세로 - 붙박이(sticky) 무대가 창 아래로 잘리지 않게 창 높이에 맞춘다(위쪽 버튼 / 캡션 높이는 실제로 잰다). 너무 작아지지 않게 0.26 은 남긴다 */
-              var stickEl = host.closest(".mfx-stick");
-              if (!stacked && stickEl) {
-                var above = (parseFloat(getComputedStyle(stickEl).top) || 0) + cur.screen.getBoundingClientRect().top - stickEl.getBoundingClientRect().top;
-                kk = Math.min(kk, Math.max(0.26, (window.innerHeight - above - 10) / cur.spec.h));
-              }
+            if (cur.spec.h > TF_H) kk *= 0.88;
+            var stickEl = host.closest(".mfx-stick");
+            if (stacked || land || !stickEl) { cur.setK(Math.round(kk * 1000) / 1000); return; }
+            /* 세로 화면 - 붙박이(sticky) 무대가 창 아래로 잘리지 않게 창 높이에 맞춘다. 무대가 좁아지면 위쪽 버튼 줄이 늘 수 있어, 가장 큰 배율에서 시작해 줄이고 다시 재기를 되풀이한다
+               (줄이기만 해서 몇 번 안에 멈추고, 늘 같은 배율에서 시작해 결과가 전 상태와 무관하다). 너무 작아지지 않게 하한을 남긴다 */
+            var minK = cur.spec.h > TF_H ? 0.26 : 0.3, stickTop = parseFloat(getComputedStyle(stickEl).top) || 0;
+            for (var pass = 0; pass < 4; pass++) {
+              cur.setK(Math.floor(kk * 1000) / 1000);
+              var above = stickTop + cur.screen.getBoundingClientRect().top - stickEl.getBoundingClientRect().top;
+              var fit = Math.max(minK, (window.innerHeight - above - 10) / cur.spec.h);
+              if (fit >= kk) break;
+              kk = fit;
             }
-            cur.setK(Math.round(kk * 1000) / 1000);
           }
           function setOrient(i, quiet) {
             era++;
@@ -5540,7 +5549,14 @@
             "// 각 줄 끝의 ← 기본 n 은 문서 기본값에서 바뀐 항목이다.",
             "",
           ].join("\n");
-          return head + CATALOG.map(function (spec) { return exportText(spec, true); }).join("\n\n");
+          /* 카드끼리 이름이 같은 상수는 처음 것만 선언하고 뒤엣것은 주석으로 남긴다(한 파일에 붙여도 재선언 오류가 안 나게). 카드별 값은 @mfx-data 줄이 그대로 싣는다 */
+          var seen = {};
+          return head + CATALOG.map(function (spec) { return exportText(spec, true); }).join("\n\n").split("\n").map(function (line) {
+            var m = /^export const ([A-Z0-9_]+) = ([^;]*);/.exec(line);
+            if (!m) return line;
+            if (!(m[1] in seen)) { seen[m[1]] = m[2]; return line; }
+            return "// (이름 중복, 위에서 선언" + (seen[m[1]] === m[2] ? "" : " / 값 다름: 위 " + seen[m[1]]) + ") " + line.replace("export const ", "");
+          }).join("\n");
         }
         document.getElementById("mfx-copyall").addEventListener("click", function () {
           copyText(allText(), this);
