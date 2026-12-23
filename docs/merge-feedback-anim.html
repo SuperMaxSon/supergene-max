@@ -179,7 +179,7 @@
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
           <span class="tag">연출 23종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.12 · 2026-12-23 11:45</span>
+          <span class="tag" id="mfx-ver">v5.13 · 2026-12-23 11:59</span>
         </div>
       </div>
     </header>
@@ -1769,13 +1769,78 @@
         }
         var HOLD_RING = { radius: 65, width: 4 };
 
+        /* 꾸미기 롱클릭 하이라이트 - 클라 DecorateHoldHighlight.ts + deco-highlight.effect 의 상수 */
+        var HOLD_HL = { outlinePx: 2, directions: 12, opacity: 235 / 255, turnsPerSec: 0.6, pastel: 0.6, whiten: 0.3 };
+        /* 물체 = 그림을 12방향으로 2px 씩 민 실루엣을 뒤에 깔고 가운데를 도는 파스텔 무지개로 칠한다(물체 자체는 그대로).
+           벽지 / 바닥(flat) = 외곽선 없이 그림을 30% 하얗게. 물체 스프라이트의 자식이라 눌림 크기를 그대로 따라간다. */
+        function decoHighlight(spr, flat) {
+          var img = spr.el.querySelector("img"), pad = 4, shape = null, ring = null;
+          var cv = document.createElement("canvas"), c = cv.getContext("2d");
+          cv.className = "mfx-hold-hl";
+          cv.style.cssText = "position:absolute;pointer-events:none;opacity:0;" + (flat ? "" : "z-index:-1");
+          spr.el.style.isolation = "isolate";
+          spr.el.appendChild(cv);
+          function ready() {
+            if (shape) return true;
+            var w = img.naturalWidth, h = img.naturalHeight, k = img.offsetWidth / w;
+            if (!w || !k) return false;
+            shape = document.createElement("canvas");
+            shape.width = w; shape.height = h;
+            var g = shape.getContext("2d");
+            g.drawImage(img, 0, 0);
+            if (!flat) {
+              /* 구워진 부드러운 그림자는 외곽선에서 뺀다 - 셰이더 smoothstep(0.36, 0.46, alpha). 파일로 직접 연 문서는 픽셀을 못 읽어 그림 알파를 그대로 쓴다 */
+              try {
+                var d = g.getImageData(0, 0, w, h);
+                for (var i = 3; i < d.data.length; i += 4) d.data[i] = 255 * tfSmoothstep(0.36, 0.46, d.data[i] / 255);
+                g.putImageData(d, 0, 0);
+              } catch (e) {}
+            }
+            var p = flat ? 0 : pad;
+            cv.width = w + p * 2; cv.height = h + p * 2;
+            cv.style.left = cv.style.top = -p * k + "px";
+            cv.style.width = cv.width * k + "px"; cv.style.height = cv.height * k + "px";
+            ring = document.createElement("canvas");
+            ring.width = cv.width; ring.height = cv.height;
+            var rc = ring.getContext("2d");
+            if (flat) {
+              rc.drawImage(shape, 0, 0);
+              rc.globalCompositeOperation = "source-in";
+              rc.fillStyle = "#fff"; rc.fillRect(0, 0, ring.width, ring.height);
+              c.drawImage(ring, 0, 0);
+            } else for (var n = 0; n < HOLD_HL.directions; n++) {
+              var a = 2 * Math.PI * n / HOLD_HL.directions;
+              rc.drawImage(shape, p + Math.cos(a) * HOLD_HL.outlinePx, p + Math.sin(a) * HOLD_HL.outlinePx);
+            }
+            return true;
+          }
+          function paint(sec) {
+            var x = cv.width / 2, y = cv.height / 2, g = c.createConicGradient(-2 * Math.PI * HOLD_HL.turnsPerSec * sec, x, y);
+            for (var i = 0; i <= 6; i++) g.addColorStop(i / 6, "hsl(" + (360 - i * 60) + ",100%," + (50 + 50 * HOLD_HL.pastel) + "%)");
+            c.globalCompositeOperation = "source-over";
+            c.clearRect(0, 0, cv.width, cv.height);
+            c.drawImage(ring, 0, 0);
+            c.globalCompositeOperation = "source-in";
+            c.fillStyle = g;
+            c.fillRect(0, 0, cv.width, cv.height);
+          }
+          return {
+            /* after = 눌림 크기 지연이 지난 뒤 흐른 초. 음수면 끈다 */
+            set: function (after, sec) {
+              if (after < 0 || !ready()) { cv.style.opacity = 0; return; }
+              if (!flat) paint(sec);
+              cv.style.opacity = flat ? HOLD_HL.whiten : HOLD_HL.opacity * tutorialRatio(after, Math.max(0.01, V.tuthold.holdScaleInSec));
+            },
+          };
+        }
+
         function tutorialDemo(host, id, onTuned) {
           var drag = id === "tutdrag", hold = id === "tuthold";
           var st = makeStage(host, { cols: 3, rows: 3 });
           var a = st.cellPos(drag ? 3 : 4), b = st.cellPos(drag ? 4 : 5);
           st.board.style.touchAction = "none";
           var hand, startItem, endItem, outcome, status;
-          var livePointer = null, holdToken = 0, take = null, liveSize = 1;
+          var livePointer = null, holdToken = 0, take = null, liveSize = 1, flat = false, glow = null, kindBtns = [];
           var finishPlay = null;
           var overlay = document.createElement("canvas");
           overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
@@ -1795,6 +1860,24 @@
               shapes.appendChild(button);
             });
             st.wrap.appendChild(shapes);
+          }
+          if (hold) {
+            /* 직접 누를 대상 - 클라는 물체와 벽지 / 바닥의 롱클릭 표시가 다르다(DecorateChangeFlow.isWallpaper) */
+            var kinds = elm("div", "mfx-seg");
+            kinds.style.margin = "8px auto 0";
+            kindBtns = [["물체", false], ["벽지 / 바닥", true]].map(function (kind) {
+              var button = elm("button");
+              button.type = "button"; button.textContent = kind[0];
+              button.addEventListener("click", function () { st.userTook = true; setKind(kind[1]); });
+              kinds.appendChild(button);
+              return { el: button, flat: kind[1] };
+            });
+            st.wrap.appendChild(kinds);
+          }
+          function setKind(next) {
+            flat = next;
+            kindBtns.forEach(function (b) { b.el.setAttribute("aria-pressed", b.flat === flat ? "true" : "false"); });
+            layers();
           }
           status = elm("div", "mfx-hint");
           status.setAttribute("role", "status");
@@ -1821,11 +1904,15 @@
             livePointer = null;
             holdToken++;
             status.textContent = "";
-            startItem = art(drag ? "log" : hold ? "deco-choice" : "generator", a, hold ? 120 : 74);
+            startItem = art(drag ? "log" : hold ? (flat ? "deco-wall" : "deco-choice") : "generator", a, hold ? 120 : 74);
             endItem = drag ? art("log", b, 74) : null;
             outcome = hold ? null : art(drag ? "merged-logs" : "generated-item", b, 70).set({ a: 0 });
             hand = art("finger", a, Math.round(px(124))).set({ a: 0 });
             st.layer.insertBefore(overlay, hand.el);
+            if (hold) {
+              glow = decoHighlight(startItem, flat);
+              kindBtns.forEach(function (b) { b.el.setAttribute("aria-pressed", b.flat === flat ? "true" : "false"); });
+            }
             startItem.el.classList.add("is-hit");
             startItem.el.style.cursor = drag ? "grab" : "pointer";
             draw();
@@ -1998,6 +2085,7 @@
           }
 
           function play() {
+            flat = false;                                     // 시범은 물체로만 한다
             layers();
             var f = V[id];
             var elapsed = -f.delaySec;
@@ -2050,7 +2138,9 @@
               var elapsed = (now - started) / 1000;
               var ratio = tutorialRatio(elapsed - DECORATE_GAUGE_DELAY_SEC, DECORATE_HOLD_SEC - DECORATE_GAUGE_DELAY_SEC);
               draw(a, HOLD_RING.radius, HOLD_RING.width, ratio, elapsed >= DECORATE_GAUGE_DELAY_SEC ? 1 : 0, true);
-              liveSize = elapsed >= DECORATE_HOLD_SEC ? 1 : holdSize(elapsed, V.tuthold);      // 다 채우면 클라처럼 트윈 없이 바로 1
+              var done = elapsed >= DECORATE_HOLD_SEC;
+              glow.set(done ? -1 : elapsed - V.tuthold.holdScaleDelaySec, now / 1000);          // 떼거나 다 채우면 바로 꺼진다
+              liveSize = done || flat ? 1 : holdSize(elapsed, V.tuthold);      // 다 채우면 클라처럼 트윈 없이 바로 1
               startItem.set({ sx: liveSize, sy: liveSize });
               if (elapsed >= DECORATE_HOLD_SEC) {
                 showOutcome();
@@ -2087,7 +2177,7 @@
               if (!st.playing) draw();
             },
             hint: drag ? "왼쪽 장작을 오른쪽으로 끌어 보세요 · 점 두 개는 베지어 제어점" :
-              hold ? "꾸미기를 꾹 눌러 보세요. 직접 조작은 게임과 같은 " + DECORATE_HOLD_SEC + "초입니다." : "프라이팬을 짧게 탭해 보세요",
+              hold ? "꾸미기를 꾹 눌러 보세요. 직접 조작은 게임과 같은 " + DECORATE_HOLD_SEC + "초입니다. 물체는 커지면서 도는 파스텔 무지개 외곽선이 생기고, 벽지 / 바닥은 크기 변화 없이 30% 하얘집니다. 외곽선은 직접 누를 때만 나오고 시범에는 없습니다(클라와 같음)." : "프라이팬을 짧게 탭해 보세요",
           };
         }
 
@@ -4326,8 +4416,8 @@
             memo: "제어점 두 개의 수직 비율을 0으로 두면 직선입니다. 비율을 양수나 음수로 바꾸면 반대 방향으로 휘어집니다. 이동 이징과 시간은 경로와 별도로 조절합니다. 창고로 끌어 넣는 안내에도 같은 손가락 동작을 사용합니다. 손가락은 페이드인(알파만) 뒤에 출발 대기 · 집기 · 이동을 하고, 놓은 뒤 페이드아웃(알파만)으로 사라집니다(사라짐 시간이 지나면 손이 꺼집니다).",
             code: "TutorialFingerMotion.drag() · MERGE_FX.tutdrag\nA = 출발 칸 중심, B = 도착 칸 또는 창고 버튼 중심\nC1·C2 = A + 진행 비율 × (B−A) + 수직 비율 × 90° 회전한 (B−A)" },
           { group: "tutorial", id: "tuthold", no: "U3", title: "튜토리얼 — 롱프레스", state: "ok", label: "클라 연결", tagNew: true, added: "2026-12-17",
-            memo: "시범은 손 프리팹 클립 show(접촉 0.3333초) → 누른 채 실제 꾸미기 롱프레스 시간(접촉부터 DECORATE_HOLD_SEC) 유지 → hide → 반복 사이 쉼 순서로 반복합니다. 게이지 링은 접촉 시각 기준으로 차고, 손을 뗄 때(hide) 걷힙니다. 직접 꾸미기를 누르면 시범이 멈춥니다. 꾸미기 눌림 크기는 손이 닿고 눌림 크기 지연이 지나면 꾸미기가 그 크기로 커지고 손을 떼면 1로 돌아오는 값으로, 튜토리얼 시범과 실제 꾸미기 롱클릭이 같은 값을 씁니다(1 = 변화 없음).",
-            code: "TutorialFingerMotion.hold() · MERGE_FX.tuthold\n손 프리팹 assets/Effect/prefab/turorial_hand.prefab 의 클립 assets/Effect/animation/Tutorial_hand_loop*.anim (show → hide)이 손 동작을 정합니다. TutorialFingerMotion 은 시각과 접촉 알림만 담당합니다.\n시범과 DecorateChangeFlow는 DECORATE_HOLD_SEC를 사용합니다.\nPressScaleFx.pressDown() (꾸미기 루트를 박스 중심 기준으로 스케일 - TutorialTargetFx 와 DecorateChangeFlow.startHold 가 같이 쓴다)" },
+            memo: "시범은 손 프리팹 클립 show(접촉 0.3333초) → 누른 채 실제 꾸미기 롱프레스 시간(접촉부터 DECORATE_HOLD_SEC) 유지 → hide → 반복 사이 쉼 순서로 반복합니다. 게이지 링은 접촉 시각 기준으로 차고, 손을 뗄 때(hide) 걷힙니다. 직접 꾸미기를 누르면 시범이 멈춥니다. 꾸미기 눌림 크기는 손이 닿고 눌림 크기 지연이 지나면 꾸미기가 그 크기로 커지고 손을 떼면 1로 돌아오는 값으로, 튜토리얼 시범과 실제 꾸미기 롱클릭이 같은 값을 씁니다(1 = 변화 없음). 실제 롱클릭은 같은 시각에 물체에 도는 파스텔 무지개 외곽선(눌림 크기 진입 시간 동안 나타남)을 두르고, 벽지 / 바닥은 키우지 않고 30% 하얗게 합니다. 이 둘은 표의 값이 아니라 클라 코드 상수입니다.",
+            code: "TutorialFingerMotion.hold() · MERGE_FX.tuthold\n손 프리팹 assets/Effect/prefab/turorial_hand.prefab 의 클립 assets/Effect/animation/Tutorial_hand_loop*.anim (show → hide)이 손 동작을 정합니다. TutorialFingerMotion 은 시각과 접촉 알림만 담당합니다.\nDecorateHoldHighlight.ts + effects/deco-highlight.effect (무지개 외곽선 2px x 12방향, 초당 0.6바퀴 / 벽지 하얗게 0.3)\n시범과 DecorateChangeFlow는 DECORATE_HOLD_SEC를 사용합니다.\nPressScaleFx.pressDown() (꾸미기 루트를 박스 중심 기준으로 스케일 - TutorialTargetFx 와 DecorateChangeFlow.startHold 가 같이 쓴다)" },
           { group: "tutorial", id: "tutfocus", no: "U4", title: "튜토리얼 — 포커스", state: "ok", label: "클라 연결", tagNew: true, added: "2026-12-18",
             memo: "세로(720 x 1280), 긴 세로(720 x 1680, 21:9), 가로(2276 x 1280, 16:9) 화면을 토글로 하나씩 보며, 위 선택 버튼(심부름 / 향초 카드 / 생성기 / 코인 / 인벤토리)이나 점선 자리를 눌러 딤과 구멍을 확인합니다. 딤은 화면 전체를 덮고, 가로 화면의 게임 영역은 가운데 720 폭입니다. 알파 오름 · 걷힘 시간과 프레임 상한(0.05초)은 클라와 같고, 말풍선 위치는 클라 배치 규칙(번짐이 끝나는 곳에서 그림 끝까지 bubbleGap)과 같은 식입니다. 구멍 모서리 · 경계 번짐은 근사입니다. 긴 세로는 늘어난 높이 400px 을 클라 몫(ScreenSlackRules)대로 섹션 사이에 나눕니다.",
             code: "TutorialFocusDim.ts · MERGE_FX.tutfocus\n딤 알파 = 오름 dimInSec 선형, 걷힘 = 그때 알파 x dimOutPerAlpha 선형\n구멍 모서리 = min(holeRadius, 반폭, 반높이), 크기 미지정 단계의 구멍 = 목표 + holePad x 2\nIngameTutorialDirector.ts · TutorialBubblePlacement.ts (bubbleGap)" },
