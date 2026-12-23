@@ -179,7 +179,7 @@
           <span class="pill" style="--acc: var(--smg)">스토리 머지 프로토</span>
           <span class="tag">디자이너 튜닝용</span>
           <span class="tag">연출 23종 · 값 저장 · 주고받기</span>
-          <span class="tag" id="mfx-ver">v5.11 · 2026-12-23 11:33</span>
+          <span class="tag" id="mfx-ver">v5.12 · 2026-12-23 11:45</span>
         </div>
       </div>
     </header>
@@ -1775,7 +1775,7 @@
           var a = st.cellPos(drag ? 3 : 4), b = st.cellPos(drag ? 4 : 5);
           st.board.style.touchAction = "none";
           var hand, startItem, endItem, outcome, status;
-          var livePointer = null, holdToken = 0, take = null;
+          var livePointer = null, holdToken = 0, take = null, liveSize = 1;
           var finishPlay = null;
           var overlay = document.createElement("canvas");
           overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
@@ -1956,6 +1956,31 @@
             draw();
           }
 
+          /* 닿은 뒤 dt 초의 꾸미기 크기 - 시범(holdFrame)과 직접 누름(beginInput)이 같이 쓴다 */
+          function holdSize(dt, f) {
+            var after = dt - f.holdScaleDelaySec;
+            if (after < 0) return 1;
+            var ratio = tutorialRatio(after, f.holdScaleInSec);
+            return 1 + (f.holdScale - 1) * (f.holdScaleDelaySec > 0 ? EASE.backOut(ratio) : ratio);
+          }
+
+          /* 다 채우기 전에 손을 떼거나 벗어남 - 게이지는 걷고 크기는 holdScaleOutSec 동안 1 로 돌아온다(DecorateChangeFlow.cancelHold) */
+          function releaseLiveHold() {
+            var from = liveSize;
+            layers();
+            liveSize = 1;
+            if (from === 1) return;
+            var mine = holdToken, item = startItem, started = performance.now();
+            function back(now) {
+              if (holdToken !== mine) return;
+              var u = tutorialRatio((now - started) / 1000, V.tuthold.holdScaleOutSec), size = from + (1 - from) * u;
+              item.set({ sx: size, sy: size });
+              if (u < 1) requestAnimationFrame(back);
+            }
+            item.set({ sx: from, sy: from });
+            requestAnimationFrame(back);
+          }
+
           /* 롱프레스 - show(접촉 0.3333s) -> 누른 채 DECORATE_HOLD_SEC(접촉 시각부터) -> hide -> repeatSec 쉼. 게이지 링 / 꾸미기 눌림은 접촉 시각 기준. */
           function holdFrame(t, f) {
             var hit = HAND_SHOW_CONTACT_SEC, release = hit + DECORATE_HOLD_SEC, hideEnd = release + HAND_CLIP.hide.len;
@@ -1966,8 +1991,7 @@
             // 링은 손을 뗄 때(hide) hide 구간 동안 알파 1 -> 0 으로 걷힌다.
             draw(a, HOLD_RING.radius, HOLD_RING.width, fill, t >= ringStart ? (t >= hideEnd ? 0 : t < release ? 1 : 1 - tutorialRatio(t - release, HAND_CLIP.hide.len)) : 0, true);
             // 꾸미기 눌림 크기 - 손이 닿고(show 접촉) holdScaleDelaySec 뒤 1 -> holdScale (PressScaleFx.pressDown: 지연이 있으면 backOut, 없으면 선형), hide 시작(손을 뗌) 시 holdScale -> 1 (튜토리얼 시범 + 실제 꾸미기 롱클릭 공용 값)
-            var pressFrom = hit + f.holdScaleDelaySec, pressRatio = t < pressFrom ? 0 : tutorialRatio(Math.min(t, release) - pressFrom, f.holdScaleInSec);
-            var pressed = 1 + (f.holdScale - 1) * (f.holdScaleDelaySec > 0 ? EASE.backOut(pressRatio) : pressRatio);
+            var pressed = holdSize(Math.min(t, release) - hit, f);
             var size = t < release ? pressed : pressed + (1 - pressed) * tutorialRatio(t - release, f.holdScaleOutSec);
             startItem.set({ sx: size, sy: size });
             if (t >= release) showOutcome();
@@ -2019,11 +2043,15 @@
             if (!hold) return;
 
             var mine = ++holdToken, started = performance.now();
+            liveSize = 1;
+            startItem.set({ sx: 1, sy: 1 });
             function fill(now) {
               if (holdToken !== mine) return;
               var elapsed = (now - started) / 1000;
               var ratio = tutorialRatio(elapsed - DECORATE_GAUGE_DELAY_SEC, DECORATE_HOLD_SEC - DECORATE_GAUGE_DELAY_SEC);
               draw(a, HOLD_RING.radius, HOLD_RING.width, ratio, elapsed >= DECORATE_GAUGE_DELAY_SEC ? 1 : 0, true);
+              liveSize = elapsed >= DECORATE_HOLD_SEC ? 1 : holdSize(elapsed, V.tuthold);      // 다 채우면 클라처럼 트윈 없이 바로 1
+              startItem.set({ sx: liveSize, sy: liveSize });
               if (elapsed >= DECORATE_HOLD_SEC) {
                 showOutcome();
                 livePointer = null;
@@ -2038,7 +2066,7 @@
             if (event.pointerId !== livePointer) return;
             var p = toLocal(st, event);
             if (drag) startItem.set({ x: a.x + p.x - take.x, y: a.y + p.y - take.y });
-            if (hold && Math.hypot(p.x - take.x, p.y - take.y) > px(15)) layers();
+            if (hold && Math.hypot(p.x - take.x, p.y - take.y) > px(15)) releaseLiveHold();
           });
           st.board.addEventListener("pointerup", function (event) {
             if (event.pointerId !== livePointer) return;
@@ -2047,9 +2075,10 @@
             holdToken++;
             if (drag && Math.hypot(p.x - b.x, p.y - b.y) < CELL * .65) showOutcome();
             else if (!drag && !hold && Math.hypot(p.x - take.x, p.y - take.y) < DRAG_THRESHOLD_PX) showOutcome();
+            else if (hold) releaseLiveHold();
             else layers();
           });
-          st.board.addEventListener("pointercancel", function () { if (livePointer != null) layers(); });
+          st.board.addEventListener("pointercancel", function () { if (livePointer != null) { if (hold) releaseLiveHold(); else layers(); } });
           st.board.addEventListener("contextmenu", function (event) { if (livePointer != null) event.preventDefault(); });
 
           return {
@@ -2072,7 +2101,7 @@
         var TF_NODE_W = 700, TF_NODE_H = 300;                   /* 블록 노드 크기(ViewIngame.prefab) - 중심이 배치 결과 자리 */
         /* 블록 가운데 기준 칠해진 그림의 끝 - TutorialBubblePlacement.ts BUBBLE_VISIBLE_* (y 위가 +) */
         var TF_VIS = { minX: -365, maxX: 336, top: 143, bottom: 115 };
-        var TF_SAFE_TOP = 500, TF_SAFE_BOTTOM = -482.5;         /* 1280 화면, 가운데 원점 y 위가 + · IngameTutorialDirector.ts SAFE_TOP_DESIGN_Y / SAFE_BOTTOM_DESIGN_Y */
+        var TF_SAFE_TOP = 500, TF_SAFE_BOTTOM = -482.5;         /* 1280 화면, 가운데 원점 y 위가 +, IngameTutorialDirector.ts SAFE_TOP_DESIGN_Y / SAFE_BOTTOM_DESIGN_Y */
         var TF_IMG = "img/mfx/tutorial/";
         var TF_MOCKS = [
           { id: "port", name: "세로", label: "세로 720 x 1280 (16:9)", w: 720, h: 1280, k: 0.3 },
@@ -2117,7 +2146,7 @@
           ctx.arcTo(x, y, x + w, y, r);
           ctx.closePath();
         }
-        /* TutorialBubblePlacement.place 의 L3 / L5 / L6 / L7 (손가락 L4 · 직전 단계 L8 · 줄별 지정 쪽 / 띠는 뺀 판). 좌표: 화면 가운데 원점, y 위가 +.
+        /* TutorialBubblePlacement.place 의 L3 / L5 / L6 / L7 (손가락 L4 / 직전 단계 L8 / 줄별 지정 쪽과 띠는 뺀 판). 좌표: 화면 가운데 원점, y 위가 +.
            feather = 번짐 폭(수렴 featherEnd / 단색 edgeSoft) - 간격은 번짐이 끝나는 곳에서 칠해진 그림 끝까지 잰다. splitY = 보드 중심(위 / 아래를 가르는 선) */
         function tfPlace(W, H, hole, gap, feather, splitY) {
           var top = TF_VIS.top, bottom = TF_VIS.bottom, slack = tfSlack(H), grow = (H - TF_H) / 2;
@@ -2573,7 +2602,15 @@
             if (stacked) kk = Math.min(land ? 0.4 : 0.45, (cw - 40) / cur.spec.w);
             else if (land) kk = Math.max(0.16, Math.min(0.34, (cw - 840) / cur.spec.w));      /* 표 열에 840 은 남긴다 */
             else kk = wide ? 0.5 : 0.45;
-            if (cur.spec.h > TF_H) kk *= 0.88;                                                 /* 긴 세로는 무대가 창 높이를 덜 넘게 조금 줄인다 */
+            if (cur.spec.h > TF_H) {
+              kk *= 0.88;
+              /* 긴 세로 - 붙박이(sticky) 무대가 창 아래로 잘리지 않게 창 높이에 맞춘다(위쪽 버튼 / 캡션 높이는 실제로 잰다). 너무 작아지지 않게 0.26 은 남긴다 */
+              var stickEl = host.closest(".mfx-stick");
+              if (!stacked && stickEl) {
+                var above = (parseFloat(getComputedStyle(stickEl).top) || 0) + cur.screen.getBoundingClientRect().top - stickEl.getBoundingClientRect().top;
+                kk = Math.min(kk, Math.max(0.26, (window.innerHeight - above - 10) / cur.spec.h));
+              }
+            }
             cur.setK(Math.round(kk * 1000) / 1000);
           }
           function setOrient(i, quiet) {
@@ -4296,7 +4333,7 @@
             code: "TutorialFocusDim.ts · MERGE_FX.tutfocus\n딤 알파 = 오름 dimInSec 선형, 걷힘 = 그때 알파 x dimOutPerAlpha 선형\n구멍 모서리 = min(holeRadius, 반폭, 반높이), 크기 미지정 단계의 구멍 = 목표 + holePad x 2\nIngameTutorialDirector.ts · TutorialBubblePlacement.ts (bubbleGap)" },
           { group: "tutorial", id: "tutconv", no: "U5", title: "튜토리얼 — 수렴 포커스", state: "ok", label: "클라 연결", tagNew: true, added: "2026-12-18",
             memo: "U4 와 같은 목업(세로 720 x 1280 / 긴 세로 720 x 1680 / 가로 2276 x 1280, 선택 버튼 5개)에서 딤이 구멍 쪽으로 모이는 수렴 연출을 봅니다. 연출 방식은 U4 카드의 style 로 고릅니다(1 = 수렴 포커스, 0 = 단색 딤). 안착 알파 / 구멍 모서리 / 여백 / 말풍선 간격은 U4 값을 공용으로 읽고, 말풍선 간격은 이 표에서도 바꿀 수 있습니다. 포커스 중 다른 곳을 누르면 끄고 다시 켭니다(딤을 즉시 끄고 새 자리에서 수렴을 처음부터 하며, 말풍선은 수렴이 끝나면 뜹니다). 시연의 같은 자리 / 빈 곳 클릭 = 즉시 사라짐입니다. 클라 종료는 걷힘 페이드(알파 x dimOutPerAlpha)로 U4 값을 따릅니다. 손가락은 표시하지 않습니다.",
-            code: "tutfocus.style = 1 일 때 클라가 이 값(수렴 7키 + 안착 알파 / 모서리 / 여백은 U4 값 공용)으로 수렴 포커스를 쓴다. 0 이면 U4 단색 딤.\n12-15 4b2db7c07 TutorialFocusDim.ts + tutorial-focus-dim.effect 의 식을 옮김. 구멍 모양은 12-15 셰이더 식 근사.\nprogress = min(1, elapsed / convergeSec), eased = 1 - (1 - progress)^easePower\nexpand = startExpand x (1 - eased), feather = lerp(featherStart, featherEnd, eased)\nintensity = smoothstep(min(1, progress / rampRatio)), mask = smoothstep(expand, expand + feather, sdRoundedBox)\n딤 알파 = tutfocus.dimAlpha x mask x intensity" },
+            code: "tutfocus.style = 1 일 때 클라가 이 값(수렴 7키 + 안착 알파 / 모서리 / 여백 / 말풍선 간격은 U4 값 공용)으로 수렴 포커스를 쓴다. 0 이면 U4 단색 딤.\n12-15 4b2db7c07 TutorialFocusDim.ts + tutorial-focus-dim.effect 의 식을 옮김. 구멍 모양은 12-15 셰이더 식 근사.\nprogress = min(1, elapsed / convergeSec), eased = 1 - (1 - progress)^easePower\nexpand = startExpand x (1 - eased), feather = lerp(featherStart, featherEnd, eased)\nintensity = smoothstep(min(1, progress / rampRatio)), mask = smoothstep(expand, expand + feather, sdRoundedBox)\n딤 알파 = tutfocus.dimAlpha x mask x intensity" },
           { group: "transition", id: "curtain", no: "T1", title: "화면 전환 커튼", state: "ok", label: "클라 구현",
             memo: "시작·종료 위치는 값이 아니라 화면 높이(H)다 — 월페이퍼 아랫변이 화면 윗변에 닿는 자리에서 내려오고(내려옴) 그 자리까지 올라간다(걷힘). 그래서 어떤 해상도든 화면 밖에서 시작해 화면 밖에서 끝난다. 안착 높이는 화면 아래변 기준이라 해상도와 무관하다. 월페이퍼가 아랫변 위로 2000px 이라 안착 뒤 덮는 높이는 1920 까지다 — 그보다 긴 화면은 윗변이 빈다. 무대 위 버튼으로 두 화면 높이를 견준다. 무대의 머문 시간(0.6초)은 무대 전용이다 — 클라는 도착 화면이 걷을 때까지(최소 0.3초, 상한 5초) 닫아 둔다(TransitionCurtain.ts).",
             dropped: "옛 클립(Popup_Wallpaper_show/hide)의 불투명도 페이드와 1360 · 1600 절대 높이 — 시작·종료가 화면 밖이라 페이드는 보이지 않고, 절대 높이는 긴 화면에서 월페이퍼가 화면 안에서 시작·끝나는 원인이라 화면 높이 기준으로 바꿨다(2026-11-09). 값 표의 이징 선택 showEase / hideEase (2026-12-18, 클라가 안 읽는 키 정리) - 클라는 이징을 고르지 않고 클립 곡선(베지어) 상수를 쓴다: 내려옴 (0.397, 0.119, 0.807, 0.378), 걷힘 (0.448, 0.052, 0.848, 0.415).",
@@ -4834,7 +4871,7 @@
           if (/_DURATION_SEC$/.test(cfg)) return cfg.replace(/_DURATION_SEC$/, "_EASING");
           return cfg + "_EASING";
         }
-        function collectLines(id, only) {
+        function collectLines(id, only, ownOnly) {
           var defs = only || PARAMS[id], vals = V[id], out = [];
           defs.forEach(function (d) {
             if (d.v != null) {
@@ -4863,11 +4900,12 @@
           var sd = null;
           defs.forEach(function (d) { if (d.opts === "FLOAT_STYLES") sd = d; });
           if (sd && PARAMS[STYLE_PARAM[vals[sd.k]]]) out = out.concat(collectLines(STYLE_PARAM[vals[sd.k]]));
-          if (!only && SHARED_ROWS[id]) out = out.concat(collectLines(SHARED_ROWS[id].id, sharedDefs(id)));
+          if (!only && !ownOnly && SHARED_ROWS[id]) out = out.concat(collectLines(SHARED_ROWS[id].id, sharedDefs(id)));
           return out;
         }
-        function exportText(spec) {
-          var lines = collectLines(spec.id);
+        /* ownOnly = 다른 카드의 공용 줄을 뺀다 - 전체 복사는 원래 카드가 이미 싣는다(상수 중복 선언 방지) */
+        function exportText(spec, ownOnly) {
+          var lines = collectLines(spec.id, null, ownOnly);
           var changed = lines.filter(function (l) { return l.changed; }).length;
           var stmts = lines.map(function (l) {
             return l.cfg.charAt(0) === "("
@@ -4897,7 +4935,7 @@
             if (d.opts === "FLOAT_STYLES" && STYLE_PARAM[V[spec.id][d.k]]) ids.push(STYLE_PARAM[V[spec.id][d.k]]);
           });
           var data = ids.map(function (pid) { return "// @mfx-data " + pid + " " + JSON.stringify(V[pid]); });
-          if (SHARED_ROWS[spec.id]) {
+          if (!ownOnly && SHARED_ROWS[spec.id]) {
             var part = {}, from = SHARED_ROWS[spec.id].id;
             sharedDefs(spec.id).forEach(function (d) { part[d.k] = V[from][d.k]; });
             data.push("// @mfx-data " + from + " " + JSON.stringify(part));
@@ -5412,7 +5450,7 @@
             "// 각 줄 끝의 ← 기본 n 은 문서 기본값에서 바뀐 항목이다.",
             "",
           ].join("\n");
-          return head + CATALOG.map(exportText).join("\n\n");
+          return head + CATALOG.map(function (spec) { return exportText(spec, true); }).join("\n\n");
         }
         document.getElementById("mfx-copyall").addEventListener("click", function () {
           copyText(allText(), this);
