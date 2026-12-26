@@ -42,7 +42,7 @@
 const SITE = {
   title: "Supergene 기획 허브",
   subtitle: "팀이 함께 보는 기획 · 수치 · 검증 문서 인덱스",
-  updated: "2026-12-26 13:01",
+  updated: "2026-12-26 13:06",
 };
 
 /* --------------------------------------------------------------------------
@@ -396,7 +396,7 @@ const SECTIONS = [
         project: "smg",
         status: "완료",
         version: "main eaa436a07 · 빌드 v76",
-        updated: "2026-12-26 12:59",
+        updated: "2026-12-26 13:06",
         pinned: false,
         tags: ["코드 실측", "리소스", "타임라인"],
         share: false,
